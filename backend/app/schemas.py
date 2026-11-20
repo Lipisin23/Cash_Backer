@@ -181,3 +181,4 @@ class AccountOut(BaseModel):
     id: str
     email: str
     created_at: datetime
+    session_token: str | None = None

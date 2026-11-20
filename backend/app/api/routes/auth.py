@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import select
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user, require_user, seed_starter_cards_for_user, set_session_cookie
 from app.core.db import get_db
 from app.core.security import hash_password, new_session_token, normalize_email, verify_password
-from app.models import User
+from app.models import User, UserSession
 from app.schemas import AccountOut, LoginRequest, RegisterRequest
 
 router = APIRouter()
@@ -27,17 +27,19 @@ def register(
         raise HTTPException(status_code=409, detail="account already authenticated")
 
     is_new_user = existing_user is None
-    user = existing_user or User(session_token=new_session_token())
+    token = new_session_token()
+    user = existing_user or User(session_token=token)
     user.email = email
     user.password_hash = hash_password(payload.password)
-    user.session_token = new_session_token()
     db.add(user)
+    db.flush()
+    db.add(UserSession(user_id=user.id, token=token))
     db.commit()
     db.refresh(user)
     if is_new_user:
         seed_starter_cards_for_user(db, user)
-    set_session_cookie(response, user.session_token)
-    return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at)
+    set_session_cookie(response, token)
+    return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at, session_token=token)
 
 
 @router.post("/auth/login", response_model=AccountOut)
@@ -46,15 +48,31 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
     user = db.scalar(select(User).where(User.email == email))
     if not user or not user.password_hash or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="invalid email or password")
-    user.session_token = new_session_token()
+    token = new_session_token()
+    db.add(UserSession(user_id=user.id, token=token))
     db.commit()
-    set_session_cookie(response, user.session_token)
-    return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at)
+    set_session_cookie(response, token)
+    return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at, session_token=token)
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(response: Response, db: Session = Depends(get_db), user: User = Depends(require_user)):
-    user.session_token = new_session_token()
+def logout(
+    response: Response,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+    session_token: str | None = Cookie(default=None),
+    x_session_token: str | None = Header(default=None),
+):
+    tokens_to_revoke = [t for t in (session_token, x_session_token) if t]
+    if tokens_to_revoke:
+        db.execute(
+            delete(UserSession).where(
+                UserSession.user_id == user.id,
+                UserSession.token.in_(tokens_to_revoke),
+            )
+        )
+        if user.session_token in tokens_to_revoke:
+            user.session_token = new_session_token()
     db.commit()
     response.delete_cookie("session_token")
 
@@ -71,6 +89,8 @@ def create_session(response: Response, db: Session = Depends(get_db)):
     token = new_session_token()
     user = User(session_token=token)
     db.add(user)
+    db.flush()
+    db.add(UserSession(user_id=user.id, token=token))
     db.commit()
     set_session_cookie(response, token)
     return {"session_token": token}

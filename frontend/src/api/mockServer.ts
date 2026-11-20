@@ -66,6 +66,10 @@ export function rotateSessionToken(): string {
   return token;
 }
 
+export function setSessionToken(token: string): void {
+  localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, token);
+}
+
 /** Parse decimal string like "2500.50" into integer kopeks (cents) without float error. */
 function parseDecimalToCents(raw: string): bigint {
   const cleaned = raw.trim().replace(',', '.');

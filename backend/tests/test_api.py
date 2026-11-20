@@ -146,6 +146,34 @@ def test_full_frontend_backend_contract(tmp_path: Path):
             json={"email": "user@example.com", "password": "secret123"},
         )
         assert good_login.status_code == 200
+        assert good_login.json()["session_token"]
         assert len(client.get("/api/v1/my-cards").json()) == 4
+
+        # Multi-device sync: second device opens site (anon) and logs into same account
+        device2 = TestClient(app)
+        d2_headers = {"x-session-token": "anon_device_2"}
+        assert len(device2.get("/api/v1/my-cards", headers=d2_headers).json()) == 4
+
+        # Device 1 deletes one card (leaving 3 cards)
+        first_card_id = client.get("/api/v1/my-cards").json()[0]["card_id"]
+        assert client.delete(f"/api/v1/my-cards/{first_card_id}").status_code == 200
+        assert len(client.get("/api/v1/my-cards").json()) == 3
+
+        # Device 2 logs in -> gets 3 cards AND Device 1 stays logged in!
+        d2_login = device2.post(
+            "/api/v1/auth/login",
+            headers=d2_headers,
+            json={"email": "user@example.com", "password": "secret123"},
+        )
+        assert d2_login.status_code == 200
+        d2_token = d2_login.json()["session_token"]
+        assert len(device2.get("/api/v1/my-cards", headers={"x-session-token": d2_token}).json()) == 3
+        assert client.get("/api/v1/auth/me").status_code == 200
+        assert len(client.get("/api/v1/my-cards").json()) == 3
+
+        # Logging out Device 2 must NOT log out Device 1
+        assert device2.post("/api/v1/auth/logout", headers={"x-session-token": d2_token}).status_code == 204
+        assert device2.get("/api/v1/auth/me", headers={"x-session-token": d2_token}).status_code == 401
+        assert client.get("/api/v1/auth/me").status_code == 200
     finally:
         app.dependency_overrides.clear()

@@ -2,6 +2,7 @@ import {
   getOrCreateSessionToken,
   mockApi,
   rotateSessionToken,
+  setSessionToken,
 } from './mockServer';
 import type {
   Account,
@@ -190,22 +191,30 @@ export const apiClient = {
     return (await res.json()) as Account;
   },
 
-  register(email: string, password: string): Promise<Account> {
-    return USE_HTTP_API
-      ? httpRequest('/auth/register', {
-          method: 'POST',
-          body: JSON.stringify({ email, password }),
-        })
-      : mockApi.register(email, password);
+  async register(email: string, password: string): Promise<Account> {
+    if (!USE_HTTP_API) return mockApi.register(email, password);
+    const acc = await httpRequest<Account>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    if (acc.session_token) {
+      setSessionToken(acc.session_token);
+      sessionBootstrapPromise = Promise.resolve();
+    }
+    return acc;
   },
 
-  login(email: string, password: string): Promise<Account> {
-    return USE_HTTP_API
-      ? rawHttpRequest('/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ email, password }),
-        })
-      : mockApi.login(email, password);
+  async login(email: string, password: string): Promise<Account> {
+    if (!USE_HTTP_API) return mockApi.login(email, password);
+    const acc = await rawHttpRequest<Account>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    if (acc.session_token) {
+      setSessionToken(acc.session_token);
+      sessionBootstrapPromise = Promise.resolve();
+    }
+    return acc;
   },
 
   async logout(): Promise<void> {
