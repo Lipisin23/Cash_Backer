@@ -21,7 +21,8 @@ backend/.venv/
 !backend/.env.example
 !frontend/.env.example
 
-# Logs, OS & editors
+# Logs, local scripts, OS & editors
+*.bat
 *.log
 .DS_Store
 Thumbs.db
