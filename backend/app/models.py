@@ -1,10 +1,14 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db import Base
+from app.core.db import Base
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Bank(Base):
@@ -64,8 +68,10 @@ class CashbackRule(Base):
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str | None] = mapped_column(String(320), unique=True, index=True, nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     session_token: Mapped[str] = mapped_column(String(128), unique=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     cards: Mapped[list["UserCard"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     purchases: Mapped[list["PurchaseStat"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -99,6 +105,6 @@ class PurchaseStat(Base):
     category_code: Mapped[str] = mapped_column(String(80))
     amount_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     cashback_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2))
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     user: Mapped[User] = relationship(back_populates="purchases")
     card: Mapped[Card] = relationship()

@@ -23,7 +23,7 @@ if not exist ".venv\Scripts\python.exe" (
     )
     echo Установка зависимостей backend...
     ".venv\Scripts\python.exe" -m pip install --upgrade pip
-    ".venv\Scripts\python.exe" -m pip install -e .
+    ".venv\Scripts\python.exe" -m pip install -e ./backend
     if errorlevel 1 (
         echo Ошибка: не удалось установить зависимости backend.
         pause
@@ -53,21 +53,25 @@ if not defined DATABASE_URL (
 )
 
 echo [3/4] Инициализация и заполнение базы данных...
-".venv\Scripts\python.exe" -m app.init_db
+pushd backend
+"%~dp0.venv\Scripts\python.exe" -m app.init_db
 if errorlevel 1 (
+    popd
     echo Ошибка при инициализации базы данных.
     pause
     exit /b 1
 )
-".venv\Scripts\python.exe" scripts\seed.py
+"%~dp0.venv\Scripts\python.exe" scripts\seed.py
 if errorlevel 1 (
+    popd
     echo Ошибка при заполнении базы данных.
     pause
     exit /b 1
 )
+popd
 
 echo [4/4] Запуск серверов backend и frontend...
-start "CashBacker Backend (:8000)" /D "%~dp0" cmd /k ".venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload"
+start "CashBacker Backend (:8000)" /D "%~dp0backend" cmd /k ""%~dp0.venv\Scripts\python.exe" -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload"
 start "CashBacker Frontend (:5173)" /D "%~dp0frontend" cmd /k "set VITE_API_MODE=http&& npm run dev -- --port 5173"
 
 timeout /t 3 /nobreak >nul

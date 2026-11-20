@@ -7,6 +7,7 @@ import {
   type SeedCard,
 } from './mockData';
 import type {
+  Account,
   Bank,
   BetterCatalogOffer,
   CardDetail,
@@ -26,6 +27,7 @@ const STORAGE_KEYS = {
   SESSION_TOKEN: 'sovetnik_session_token',
   USER_CARDS: 'sovetnik_user_cards_v2',
   STATS: 'sovetnik_stats_v2',
+  ACCOUNT_EMAIL: 'sovetnik_account_email',
 } as const;
 
 interface StoredUserCard {
@@ -55,6 +57,12 @@ export function getOrCreateSessionToken(): string {
     token = `anon_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
     localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, token);
   }
+  return token;
+}
+
+export function rotateSessionToken(): string {
+  const token = `anon_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
+  localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, token);
   return token;
 }
 
@@ -649,5 +657,28 @@ export const mockApi = {
     }
 
     return this.getStats();
+  },
+
+  async getMe(): Promise<Account | null> {
+    const email = localStorage.getItem(STORAGE_KEYS.ACCOUNT_EMAIL);
+    if (!email) return null;
+    return { id: 'mock-user', email, created_at: new Date().toISOString() };
+  },
+
+  async register(email: string, _password: string): Promise<Account> {
+    const clean = email.trim().toLowerCase();
+    localStorage.setItem(STORAGE_KEYS.ACCOUNT_EMAIL, clean);
+    return { id: 'mock-user', email: clean, created_at: new Date().toISOString() };
+  },
+
+  async login(email: string, _password: string): Promise<Account> {
+    const clean = email.trim().toLowerCase();
+    localStorage.setItem(STORAGE_KEYS.ACCOUNT_EMAIL, clean);
+    return { id: 'mock-user', email: clean, created_at: new Date().toISOString() };
+  },
+
+  async logout(): Promise<void> {
+    localStorage.removeItem(STORAGE_KEYS.ACCOUNT_EMAIL);
+    rotateSessionToken();
   },
 };

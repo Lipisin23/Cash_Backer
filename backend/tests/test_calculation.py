@@ -1,7 +1,6 @@
-from datetime import date
 from decimal import Decimal
 
-from app.calculation import floor_rubles
+from app.services.calculation import floor_rubles
 
 
 def test_floor_rubles():

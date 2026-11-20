@@ -1,10 +1,16 @@
+﻿import sys
 from datetime import date, timedelta
 from decimal import Decimal
 from hashlib import sha256
+from pathlib import Path
 
 from sqlalchemy import select
 
-from app.db import SessionLocal
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from app.core.db import SessionLocal
 from app.models import Bank, Card, CashbackRule, Category
 
 

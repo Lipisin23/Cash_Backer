@@ -1,14 +1,11 @@
-import os
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.db import Base, get_db
+from app.core.db import Base, get_db
 from app.main import app
-from scripts.seed import seed
-import app.db as app_db
 import scripts.seed as seed_mod
 
 
@@ -21,7 +18,7 @@ def _setup_test_client(tmp_path: Path) -> TestClient:
     orig_session_local = seed_mod.SessionLocal
     seed_mod.SessionLocal = TestingSessionLocal
     try:
-        seed()
+        seed_mod.seed()
     finally:
         seed_mod.SessionLocal = orig_session_local
 
@@ -49,8 +46,7 @@ def test_full_frontend_backend_contract(tmp_path: Path):
 
         cards = client.get("/api/v1/cards")
         assert cards.status_code == 200
-        cards_data = cards.json()
-        assert len(cards_data) == 12
+        assert len(cards.json()) == 12
 
         filtered = client.get("/api/v1/cards", params={"category_code": "FUEL", "bank_slug": "vtb"})
         assert filtered.status_code == 200
@@ -63,8 +59,7 @@ def test_full_frontend_backend_contract(tmp_path: Path):
 
         my_cards = client.get("/api/v1/my-cards", headers=headers)
         assert my_cards.status_code == 200
-        wallet = my_cards.json()
-        assert len(wallet) == 4
+        assert len(my_cards.json()) == 4
 
         recs = client.post(
             "/api/v1/recommendations",
@@ -77,12 +72,10 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         assert rec_data["top_3"][0]["card_slug"] == "apelsinovaya-x5"
         assert rec_data["top_3"][0]["cashback_rub"] == "175"
 
-        # Add VTB card and test TAXI / FUEL recommendation + better_catalog_offer
         added = client.post("/api/v1/my-cards", headers=headers, json={"card_id": vtb_id})
         assert added.status_code == 201
         assert len(added.json()) == 5
 
-        # Record purchase and verify stats + limit increment
         stats_post = client.post(
             "/api/v1/stats",
             headers=headers,
@@ -97,7 +90,6 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         assert stats_post.json()["purchases_count"] == 1
         assert stats_post.json()["total_cashback_rub"] == "140.00"
 
-        # Update categories on VTB user card
         vtb_uc = next(uc for uc in added.json() if uc["card_id"] == vtb_id)
         patched_cats = client.patch(
             f"/api/v1/my-cards/{vtb_uc['id']}",
@@ -108,7 +100,6 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         updated_vtb = next(uc for uc in patched_cats.json() if uc["id"] == vtb_uc["id"])
         assert updated_vtb["selected_category_codes"] == ["FUEL"]
 
-        # Update limit manually
         patched_lim = client.patch(
             f"/api/v1/my-cards/{vtb_uc['id']}/limit",
             headers=headers,
@@ -116,9 +107,45 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         )
         assert patched_lim.status_code == 200
 
-        # Delete by card_id (Catalog/Modal flow)
         deleted = client.delete(f"/api/v1/my-cards/{vtb_id}", headers=headers)
         assert deleted.status_code == 200
         assert len(deleted.json()) == 4
+
+        # Auth flow: anonymous session -> register preserves cards -> logout -> login
+        assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+
+        reg = client.post(
+            "/api/v1/auth/register",
+            headers=headers,
+            json={"email": "User@Example.com", "password": "secret123"},
+        )
+        assert reg.status_code == 201
+        assert reg.json()["email"] == "user@example.com"
+
+        me_auth = client.get("/api/v1/auth/me")
+        assert me_auth.status_code == 200
+        assert me_auth.json()["email"] == "user@example.com"
+        assert len(client.get("/api/v1/my-cards").json()) == 4
+
+        dup = client.post(
+            "/api/v1/auth/register",
+            json={"email": "user@example.com", "password": "secret123"},
+        )
+        assert dup.status_code == 409
+
+        assert client.post("/api/v1/auth/logout").status_code == 204
+        assert client.get("/api/v1/auth/me").status_code == 401
+
+        assert client.post(
+            "/api/v1/auth/login",
+            json={"email": "user@example.com", "password": "wrong"},
+        ).status_code == 401
+
+        good_login = client.post(
+            "/api/v1/auth/login",
+            json={"email": "user@example.com", "password": "secret123"},
+        )
+        assert good_login.status_code == 200
+        assert len(client.get("/api/v1/my-cards").json()) == 4
     finally:
         app.dependency_overrides.clear()

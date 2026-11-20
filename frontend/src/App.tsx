@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, CreditCard, Wallet } from 'lucide-react';
+import { Calculator, CreditCard, LogIn, LogOut, User, Wallet } from 'lucide-react';
 import { apiClient } from './api/client';
+import { AuthModal } from './components/AuthModal';
 import { CardDetailModal } from './components/CardDetailModal';
 import { CatalogScreen } from './screens/CatalogScreen';
 import { MyCardsScreen } from './screens/MyCardsScreen';
@@ -13,10 +14,26 @@ export function App() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ActiveTab>('calc');
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   const { data: myCards = [] } = useQuery({
     queryKey: ['my-cards'],
     queryFn: () => apiClient.getMyCards(),
+  });
+
+  const { data: account = null } = useQuery({
+    queryKey: ['auth-me'],
+    queryFn: () => apiClient.getMe(),
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: () => apiClient.logout(),
+    onSuccess: () => {
+      queryClient.setQueryData(['auth-me'], null);
+      queryClient.invalidateQueries({ queryKey: ['my-cards'] });
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+    },
   });
 
   const userCardIds = useMemo(
@@ -78,6 +95,34 @@ export function App() {
               <CreditCard size={16} /> Каталог карт
             </button>
           </nav>
+
+          <div className="account-bar">
+            {account ? (
+              <>
+                <span className="account-pill" title={account.email}>
+                  <User size={14} />
+                  <span className="account-email">{account.email}</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={logoutMutation.isPending}
+                  onClick={() => logoutMutation.mutate()}
+                  title="Выйти из аккаунта"
+                >
+                  <LogOut size={14} /> Выйти
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setShowAuthModal(true)}
+              >
+                <LogIn size={14} /> Войти
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -114,6 +159,18 @@ export function App() {
           onToggleWallet={(cardId, currentlyInWallet) =>
             toggleWalletMutation.mutate({ cardId, currentlyInWallet })
           }
+        />
+      )}
+
+      {showAuthModal && (
+        <AuthModal
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={(acc) => {
+            queryClient.setQueryData(['auth-me'], acc);
+            queryClient.invalidateQueries({ queryKey: ['my-cards'] });
+            queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+            queryClient.invalidateQueries({ queryKey: ['stats'] });
+          }}
         />
       )}
     </div>

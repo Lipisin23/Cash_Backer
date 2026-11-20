@@ -1,0 +1,90 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.api.deps import current_user
+from app.core.db import get_db
+from app.models import User, utc_now
+from app.schemas import (
+    BetterCatalogOfferOut,
+    RecommendationItem,
+    RecommendationOut,
+    RecommendationQueryOut,
+    RecommendationRequest,
+)
+from app.services.calculation import calculate_recommendations, format_decimal_2, format_whole_rub
+
+router = APIRouter()
+
+
+@router.post("/recommendations", response_model=RecommendationOut)
+def recommendations(
+    payload: RecommendationRequest,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(current_user),
+):
+    if payload.scope == "my_cards" and not user:
+        raise HTTPException(401, "session required for my_cards")
+    try:
+        raw, offer = calculate_recommendations(
+            db,
+            payload.category_code,
+            payload.amount_rub,
+            payload.scope,
+            user.id if user else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+    items = [
+        RecommendationItem(
+            rank=i + 1,
+            card_id=str(x["card"].id),
+            card_slug=x["card"].slug,
+            card_name=x["card"].name,
+            bank_name=x["card"].bank.name,
+            bank_slug=x["card"].bank.slug,
+            bank_accent=x["card"].bank.accent_color,
+            reward_label=x["card"].reward_label,
+            is_cash_rub=x["card"].is_cash_rub,
+            cashback_rub=format_whole_rub(x["cashback"]),
+            applied_rate_percent=format_decimal_2(x["rate_percent"]),
+            is_fallback_rate=x["is_fallback"],
+            is_limit_capped=x["is_capped"],
+            is_user_card=x["is_user_card"],
+            remaining_limit_rub=(
+                format_decimal_2(x["remaining"]) if x["remaining"] is not None else None
+            ),
+            monthly_limit_rub=(
+                format_decimal_2(x["monthly_limit"]) if x["monthly_limit"] is not None else None
+            ),
+            valid_until=x["valid_until"],
+            explanation=x["explanation"],
+            reason_code=x["reason_code"],
+            apply_url=x["card"].apply_url or "",
+        )
+        for i, x in enumerate(raw)
+    ]
+
+    better_offer_out = None
+    if offer is not None:
+        better_offer_out = BetterCatalogOfferOut(
+            card_id=str(offer["card"].id),
+            card_name=offer["card"].name,
+            bank_name=offer["card"].bank.name,
+            cashback_rub=format_whole_rub(offer["cashback"]),
+            delta_rub=format_whole_rub(offer["delta"]),
+            applied_rate_percent=format_decimal_2(offer["rate_percent"]),
+            apply_url=offer["card"].apply_url or "",
+        )
+
+    return RecommendationOut(
+        query=RecommendationQueryOut(
+            category=payload.category_code,
+            amount_rub=format_decimal_2(payload.amount_rub),
+            scope=payload.scope,
+        ),
+        top_3=items[:3],
+        all_results=items,
+        better_catalog_offer=better_offer_out,
+        calculated_at=utc_now(),
+    )

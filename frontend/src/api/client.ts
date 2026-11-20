@@ -1,5 +1,10 @@
-import { getOrCreateSessionToken, mockApi } from './mockServer';
+import {
+  getOrCreateSessionToken,
+  mockApi,
+  rotateSessionToken,
+} from './mockServer';
 import type {
+  Account,
   CardDetail,
   CardSummary,
   Category,
@@ -26,7 +31,17 @@ async function rawHttpRequest<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`API ${res.status}: ${text || res.statusText}`);
+    let detail = text || res.statusText;
+    try {
+      const parsed = JSON.parse(text) as { detail?: string };
+      if (parsed?.detail) detail = parsed.detail;
+    } catch {
+      // keep raw text
+    }
+    throw new Error(`API ${res.status}: ${detail}`);
+  }
+  if (res.status === 204) {
+    return undefined as T;
   }
   return (await res.json()) as T;
 }
@@ -152,5 +167,51 @@ export const apiClient = {
           body: JSON.stringify(input),
         })
       : mockApi.recordPurchase(input);
+  },
+
+  async getMe(): Promise<Account | null> {
+    if (!USE_HTTP_API) return mockApi.getMe();
+    await ensureSessionReady();
+    const token = getOrCreateSessionToken();
+    const res = await fetch('/api/v1/auth/me', {
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-token': token,
+      },
+    });
+    if (res.status === 401) {
+      return null;
+    }
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`API ${res.status}: ${text || res.statusText}`);
+    }
+    return (await res.json()) as Account;
+  },
+
+  register(email: string, password: string): Promise<Account> {
+    return USE_HTTP_API
+      ? httpRequest('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        })
+      : mockApi.register(email, password);
+  },
+
+  login(email: string, password: string): Promise<Account> {
+    return USE_HTTP_API
+      ? rawHttpRequest('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        })
+      : mockApi.login(email, password);
+  },
+
+  async logout(): Promise<void> {
+    if (!USE_HTTP_API) return mockApi.logout();
+    await rawHttpRequest<void>('/auth/logout', { method: 'POST' });
+    rotateSessionToken();
+    sessionBootstrapPromise = null;
   },
 };

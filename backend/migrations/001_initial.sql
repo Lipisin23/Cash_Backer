@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS cashback_rules (
 );
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
+    email VARCHAR(320) UNIQUE,
+    password_hash VARCHAR(255),
     session_token VARCHAR(128) UNIQUE NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );

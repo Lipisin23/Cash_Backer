@@ -147,3 +147,9 @@ export interface MonthlyStatsResponse {
   purchases_count: number;
   recent_purchases: PurchaseStatEntry[];
 }
+
+export interface Account {
+  id: string;
+  email: string;
+  created_at: string;
+}
