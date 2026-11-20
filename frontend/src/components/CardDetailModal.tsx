@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Check,
@@ -23,14 +24,38 @@ export function CardDetailModal({
   onClose,
   onToggleWallet,
 }: CardDetailModalProps) {
+  const [isClosing, setIsClosing] = useState(false);
+
+  const handleClose = useCallback(() => {
+    if (isClosing) return;
+    setIsClosing(true);
+    window.setTimeout(onClose, 180);
+  }, [isClosing, onClose]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleClose]);
+
   const { data: card, isLoading, error } = useQuery({
     queryKey: ['card', cardId],
     queryFn: () => apiClient.getCardDetail(cardId),
   });
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+    <div
+      className={`modal-backdrop ${isClosing ? 'closing' : ''}`}
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className={`modal-panel ${isClosing ? 'closing' : ''}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <div>
             {card ? (
@@ -51,7 +76,7 @@ export function CardDetailModal({
           <button
             type="button"
             className="icon-btn"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Закрыть"
           >
             <X size={20} />
@@ -70,11 +95,11 @@ export function CardDetailModal({
             <div className="detail-meta-row">
               <div className="detail-meta-chip">
                 <Coins size={15} />
-                Начисление: {card.reward_label}
+                Начисление: {card.is_cash_rub ? 'рублями' : card.reward_label}
               </div>
               {card.requires_category_selection && (
                 <div className="detail-meta-chip">
-                  Выбор категорий месяца: до {card.max_selected_categories}
+                  Выбор категорий: до {card.max_selected_categories} в месяц
                 </div>
               )}
             </div>
@@ -96,9 +121,9 @@ export function CardDetailModal({
                   <tr>
                     <th>Категория</th>
                     <th>Ставка</th>
-                    <th>Мин. чек</th>
-                    <th>Лимит / мес</th>
-                    <th>Актуальность</th>
+                    <th>Мин. покупка</th>
+                    <th>Лимит в месяц</th>
+                    <th>Срок действия</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -108,10 +133,10 @@ export function CardDetailModal({
                         <div className="rule-cat-name">{rule.category_name}</div>
                         <div className="rule-cat-sub">
                           {rule.category_code === 'ALL_PURCHASES'
-                            ? 'Базовая ставка на все покупки'
+                            ? 'На все остальные покупки'
                             : rule.requires_monthly_selection
-                              ? 'Требует выбора на месяц'
-                              : 'Работает автоматически'}
+                              ? 'Выбирается в «Моих картах»'
+                              : 'Действует автоматически'}
                         </div>
                       </td>
                       <td>
@@ -126,7 +151,9 @@ export function CardDetailModal({
                           : formatRub(rule.monthly_limit_rub)}
                       </td>
                       <td className="text-muted">
-                        {formatDateRu(rule.valid_from)} — {formatDateRu(rule.valid_to)}
+                        {rule.valid_to
+                          ? `${formatDateRu(rule.valid_from)} — ${formatDateRu(rule.valid_to)}`
+                          : `с ${formatDateRu(rule.valid_from)}, бессрочно`}
                       </td>
                     </tr>
                   ))}

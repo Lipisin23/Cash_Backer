@@ -201,7 +201,7 @@ function calculateCardRecommendation(
       if (fallbackRule) {
         chosenRule = fallbackRule;
         isFallback = true;
-        notSelectedNote = `Категория «${categoryName}» не выбрана на месяц в «Моих картах» — `;
+        notSelectedNote = `Категория «${categoryName}» не выбрана на месяц — `;
       } else {
         chosenRule = undefined;
         notSelectedNote = `Категория «${categoryName}» не выбрана на месяц в «Моих картах»`;
@@ -234,7 +234,7 @@ function calculateCardRecommendation(
       remaining_limit_rub: '0.00',
       monthly_limit_rub: '0.00',
       valid_until: null,
-      explanation: notSelectedNote || `Категория «${categoryName}» не поддерживается, базовой ставки нет`,
+      explanation: notSelectedNote || `По категории «${categoryName}» нет кэшбэка, а базовой ставки нет`,
       reason_code: notSelectedNote ? 'CATEGORY_NOT_SELECTED' : 'CATEGORY_NOT_SUPPORTED',
       apply_url: card.apply_url,
     };
@@ -277,7 +277,7 @@ function calculateCardRecommendation(
         remainingCents === null ? null : formatCentsToDecimal(remainingCents),
       monthly_limit_rub: chosenRule.monthly_limit_rub,
       valid_until: chosenRule.valid_to,
-      explanation: `Минимальная сумма покупки — ${formatCentsToDecimal(minPurchaseCents).replace('.00', '')} ₽`,
+      explanation: `Минимальная сумма покупки для начисления — ${formatCentsToDecimal(minPurchaseCents).replace('.00', '')} ₽`,
       reason_code: 'MIN_PURCHASE_NOT_MET',
       apply_url: card.apply_url,
     };
@@ -308,15 +308,15 @@ function calculateCardRecommendation(
 
   const cashStr = finalCashbackRub.toString();
   let explanation = isFallback
-    ? `${notSelectedNote}сэкономите +${cashStr} ₽ по базовым условиям`
-    : `Сэкономите +${cashStr} ₽ в категории «${categoryName}»`;
+    ? `${notSelectedNote}начислится ${cashStr} ₽ по базовой ставке`
+    : `Начислится ${cashStr} ₽ в категории «${categoryName}»`;
 
   if (remainingWholeRub === 0n && roundedCashbackRub > 0n) {
-    explanation = `Месячный лимит по карте исчерпан — экономия 0 ₽`;
+    explanation = `Месячный лимит кэшбэка исчерпан — начислится 0 ₽`;
   } else if (isLimitCapped && remainingWholeRub !== null) {
-    explanation = `Сэкономите +${cashStr} ₽ — остаток лимита ограничил выгоду (вместо ${roundedCashbackRub.toString()} ₽)`;
+    explanation = `Начислится ${cashStr} ₽ вместо ${roundedCashbackRub.toString()} ₽ — остаток месячного лимита`;
   } else if (hasUnlimitedLimit) {
-    explanation = `Сэкономите +${cashStr} ₽ без ограничений по месячному лимиту`;
+    explanation = `Начислится ${cashStr} ₽ без ограничений по месячному лимиту`;
   }
 
   return {

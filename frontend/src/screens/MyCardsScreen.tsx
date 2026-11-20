@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import type { UserCard } from '../types/api';
-import { formatPercent, formatRub } from '../utils/format';
+import { formatPercent, formatPeriodRu, formatRub } from '../utils/format';
 
 interface MyCardsScreenProps {
   onOpenCard: (cardId: string) => void;
@@ -110,7 +110,7 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
           <PiggyBank size={20} />
           <div>
             <div className="stat-label">
-              Сэкономлено за месяц ({stats?.period_ym ?? '—'})
+              Начислено за {formatPeriodRu(stats?.period_ym)}
             </div>
             <div className="stat-value">
               +{formatRub(stats?.total_cashback_rub ?? '0')}
@@ -118,7 +118,7 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
           </div>
         </div>
         <div className="stat-sub">
-          Зафиксировано покупок: {stats?.purchases_count ?? 0} на сумму{' '}
+          Учтено покупок: {stats?.purchases_count ?? 0} · на сумму{' '}
           {formatRub(stats?.total_spent_rub ?? '0')}
         </div>
       </section>
@@ -131,8 +131,8 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
               <Wallet size={20} /> Мои карты ({myCards.length})
             </h1>
             <p className="section-subtitle">
-              Сравнение ваших карт, выбор повышенных категорий месяца и учёт
-              уже полученного кэшбэка.
+              Выберите повышенные категории на месяц и отслеживайте остаток
+              месячного лимита.
             </p>
           </div>
 
@@ -144,7 +144,7 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                 onChange={(e) => setSelectedToAdd(e.target.value)}
                 aria-label="Выберите карту для добавления"
               >
-                <option value="">+ Выбрать карту из каталога...</option>
+                <option value="">Выберите карту из каталога...</option>
                 {availableToAdd.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.bank.name} — {c.name}
@@ -178,8 +178,10 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
               <thead>
                 <tr>
                   <th>Карта</th>
-                  <th>Повышенные категории месяца</th>
-                  <th>Потраченный лимит кэшбэка ({myCards[0].period_ym})</th>
+                  <th>Категории на месяц</th>
+                  <th>
+                    Получено за {formatPeriodRu(myCards[0].period_ym)}
+                  </th>
                   <th>Действия</th>
                 </tr>
               </thead>
@@ -227,7 +229,7 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                         <div className="text-muted">{uc.card.reward_label}</div>
                         {fallbackRule && (
                           <div className="text-muted">
-                            База «Все покупки»:{' '}
+                            На всё остальное:{' '}
                             {formatPercent(fallbackRule.rate_percent)}
                           </div>
                         )}
@@ -316,10 +318,10 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                           )}
                         </div>
                         <div className="text-muted">
-                          Макс. лимит по карте:{' '}
+                          Лимит:{' '}
                           {hasUnlimited
-                            ? 'Без лимита'
-                            : formatRub(maxMonthlyLimit)}
+                            ? 'без ограничений'
+                            : `${formatRub(maxMonthlyLimit)}/мес`}
                         </div>
                       </td>
 

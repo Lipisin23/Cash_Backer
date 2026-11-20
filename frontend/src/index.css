@@ -25,6 +25,13 @@
   --shadow-hover:
     0 2px 6px rgba(6, 78, 59, 0.06),
     0 14px 32px -6px rgba(6, 78, 59, 0.11);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 0.18s;
+  --dur-med: 0.24s;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 * {
@@ -133,7 +140,15 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  transition: all 0.18s ease;
+  transition:
+    color var(--dur-fast) var(--ease-smooth),
+    background-color var(--dur-med) var(--ease-smooth),
+    box-shadow var(--dur-med) var(--ease-smooth),
+    transform var(--dur-fast) var(--ease-smooth);
+}
+
+.nav-tab:active {
+  transform: scale(0.98);
 }
 
 .nav-tab:hover {
@@ -152,6 +167,21 @@ code {
   width: 100%;
   margin: 0 auto;
   padding: 28px 24px 64px;
+}
+
+.screen-enter {
+  animation: screenFadeIn 0.26s var(--ease-smooth);
+}
+
+@keyframes screenFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .screen-stack {
@@ -287,13 +317,22 @@ code {
   text-align: left;
   cursor: pointer;
   color: var(--text);
-  transition: all 0.16s ease;
+  transition:
+    transform var(--dur-fast) var(--ease-smooth),
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-med) var(--ease-smooth),
+    box-shadow var(--dur-med) var(--ease-smooth),
+    color var(--dur-fast) ease;
 }
 
 .category-tile:hover {
   border-color: var(--border-strong);
   background: var(--surface-muted);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+}
+
+.category-tile:active {
+  transform: scale(0.97);
 }
 
 .category-tile.selected {
@@ -386,12 +425,21 @@ code {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   color: var(--text-muted);
-  transition: all 0.15s ease;
+  transition:
+    transform var(--dur-fast) var(--ease-smooth),
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
 }
 
 .preset-btn:hover {
   color: var(--text);
   border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.preset-btn:active {
+  transform: scale(0.97);
 }
 
 .preset-btn.active {
@@ -412,6 +460,18 @@ code {
   font-size: 14px;
   font-weight: 500;
   box-shadow: var(--shadow);
+  animation: toastSlideIn 0.26s var(--ease-smooth);
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Results */
@@ -515,11 +575,22 @@ code {
 
 .updating-pill {
   font-size: 12px;
-  font-weight: 500;
-  background: var(--accent-soft);
-  color: #1d4ed8;
-  padding: 3px 9px;
+  font-weight: 600;
+  background: var(--emerald-soft);
+  color: var(--emerald-deep);
+  padding: 3px 10px;
   border-radius: 999px;
+}
+
+.results-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: opacity var(--dur-med) ease;
+}
+
+.results-stage.is-fetching {
+  opacity: 0.72;
 }
 
 .top3-grid {
@@ -545,11 +616,26 @@ code {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    transform var(--dur-med) var(--ease-smooth),
+    box-shadow var(--dur-med) var(--ease-smooth),
+    border-color var(--dur-med) ease;
+  animation: cardFadeIn 0.26s var(--ease-smooth) both;
+}
+
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .rec-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-hover);
 }
 
@@ -612,8 +698,8 @@ code {
 }
 
 .badge-info {
-  background: var(--accent-soft);
-  color: #1e40af;
+  background: #f1f5f9;
+  color: #334155;
 }
 
 .bank-pill {
@@ -704,6 +790,7 @@ code {
   justify-content: space-between;
   gap: 20px;
   box-shadow: 0 10px 28px -6px rgba(6, 78, 59, 0.28);
+  animation: cardFadeIn 0.28s var(--ease-smooth) both;
 }
 
 .upsell-left {
@@ -756,9 +843,6 @@ code {
 .upsell-highlight {
   color: #ffffff;
   font-weight: 700;
-  text-decoration: underline;
-  text-decoration-color: rgba(167, 243, 208, 0.65);
-  text-underline-offset: 3px;
 }
 
 .upsell-actions {
@@ -793,7 +877,16 @@ code {
   gap: 6px;
   text-decoration: none;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-smooth);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.975);
 }
 
 .btn:disabled {
@@ -872,7 +965,15 @@ code {
   place-items: center;
   cursor: pointer;
   color: var(--text-muted);
-  transition: all 0.15s ease;
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-smooth);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
 }
 
 .icon-btn:hover {
@@ -893,6 +994,13 @@ code {
   padding: 8px 12px;
   font-size: 13.5px;
   color: var(--text);
+  outline: none;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.select-input:focus {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
 }
 
 /* Wallet screen */
@@ -995,11 +1103,19 @@ code {
   gap: 5px;
   cursor: pointer;
   color: var(--text);
-  transition: all 0.15s ease;
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-smooth);
 }
 
 .cat-chip:hover {
   border-color: var(--emerald);
+}
+
+.cat-chip:active:not(.static) {
+  transform: scale(0.96);
 }
 
 .cat-chip.active {
@@ -1028,6 +1144,12 @@ code {
   border-radius: 9px;
   padding: 6px 10px;
   background: #fff;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.limit-input-wrap:focus-within {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
 }
 
 .limit-input {
@@ -1063,6 +1185,12 @@ code {
   padding: 8px 12px;
   background: #fff;
   color: var(--text-muted);
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.search-box:focus-within {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
 }
 
 .search-box input {
@@ -1101,12 +1229,16 @@ code {
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    transform var(--dur-med) var(--ease-smooth),
+    box-shadow var(--dur-med) var(--ease-smooth),
+    border-color var(--dur-med) ease;
+  animation: cardFadeIn 0.24s var(--ease-smooth) both;
 }
 
 .catalog-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
 }
 
 .catalog-card-top {
@@ -1171,6 +1303,11 @@ code {
   place-items: center;
   padding: 20px;
   z-index: 50;
+  animation: modalBackdropIn 0.2s ease forwards;
+}
+
+.modal-backdrop.closing {
+  animation: modalBackdropOut 0.18s ease forwards;
 }
 
 .modal-panel {
@@ -1182,6 +1319,51 @@ code {
   overflow-y: auto;
   padding: 24px;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  animation: modalPanelIn 0.24s var(--ease-smooth) forwards;
+}
+
+.modal-panel.closing {
+  animation: modalPanelOut 0.18s ease forwards;
+}
+
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modalPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalPanelOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
 }
 
 .modal-header {
@@ -1213,8 +1395,8 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--accent-soft);
-  color: #1e40af;
+  background: var(--emerald-soft);
+  color: var(--emerald-deep);
   font-size: 12.5px;
   font-weight: 600;
   padding: 5px 11px;
@@ -1316,4 +1498,17 @@ code {
   font-size: 13px;
   color: var(--text-muted);
   padding: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

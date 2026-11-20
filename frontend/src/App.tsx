@@ -82,26 +82,28 @@ export function App() {
       </header>
 
       <main className="main-container">
-        {activeTab === 'calc' && (
-          <QuickCalcScreen
-            onOpenCard={setSelectedCardId}
-            onGoToMyCards={() => setActiveTab('my-cards')}
-          />
-        )}
+        <div key={activeTab} className="screen-enter">
+          {activeTab === 'calc' && (
+            <QuickCalcScreen
+              onOpenCard={setSelectedCardId}
+              onGoToMyCards={() => setActiveTab('my-cards')}
+            />
+          )}
 
-        {activeTab === 'my-cards' && (
-          <MyCardsScreen onOpenCard={setSelectedCardId} />
-        )}
+          {activeTab === 'my-cards' && (
+            <MyCardsScreen onOpenCard={setSelectedCardId} />
+          )}
 
-        {activeTab === 'catalog' && (
-          <CatalogScreen
-            userCardIds={userCardIds}
-            onOpenCard={setSelectedCardId}
-            onToggleWallet={(cardId, currentlyInWallet) =>
-              toggleWalletMutation.mutate({ cardId, currentlyInWallet })
-            }
-          />
-        )}
+          {activeTab === 'catalog' && (
+            <CatalogScreen
+              userCardIds={userCardIds}
+              onOpenCard={setSelectedCardId}
+              onToggleWallet={(cardId, currentlyInWallet) =>
+                toggleWalletMutation.mutate({ cardId, currentlyInWallet })
+              }
+            />
+          )}
+        </div>
       </main>
 
       {selectedCardId && (

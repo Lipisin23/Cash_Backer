@@ -9,12 +9,13 @@ import type {
   UserCard,
 } from '../types/api';
 
-const USE_HTTP_API = import.meta.env.VITE_API_MODE === 'http';
+const USE_HTTP_API = import.meta.env.VITE_API_MODE !== 'mock';
 
 async function httpRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getOrCreateSessionToken();
   const res = await fetch(`/api/v1${path}`, {
     ...init,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       'x-session-token': token,

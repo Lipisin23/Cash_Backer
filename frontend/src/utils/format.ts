@@ -14,8 +14,33 @@ export function formatPercent(value: string): string {
 }
 
 export function formatDateRu(isoDate: string | null): string {
-  if (!isoDate) return 'Бессрочно';
+  if (!isoDate) return 'бессрочно';
   const parts = isoDate.split('-');
   if (parts.length !== 3) return isoDate;
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+const MONTHS_RU = [
+  'январь',
+  'февраль',
+  'март',
+  'апрель',
+  'май',
+  'июнь',
+  'июль',
+  'август',
+  'сентябрь',
+  'октябрь',
+  'ноябрь',
+  'декабрь',
+];
+
+export function formatPeriodRu(periodYm: string | undefined): string {
+  if (!periodYm) return 'текущий месяц';
+  const parts = periodYm.split('-');
+  if (parts.length !== 2) return periodYm;
+  const year = parts[0];
+  const monthIdx = Number(parts[1]) - 1;
+  const monthName = MONTHS_RU[monthIdx];
+  return monthName ? `${monthName} ${year}` : periodYm;
 }

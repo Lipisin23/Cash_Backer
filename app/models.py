@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -12,6 +12,7 @@ class Bank(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(200))
+    accent_color: Mapped[str] = mapped_column(String(20), default="#64748b")
     cards: Mapped[list["Card"]] = relationship(back_populates="bank")
 
 
@@ -20,6 +21,7 @@ class Category(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(80), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(200))
+    icon: Mapped[str] = mapped_column(String(60), default="sparkles")
     is_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
@@ -31,6 +33,12 @@ class Card(Base):
     name: Mapped[str] = mapped_column(String(200))
     apply_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    requires_category_selection: Mapped[bool] = mapped_column(Boolean, default=False)
+    max_selected_categories: Mapped[int] = mapped_column(Integer, default=0)
+    reward_label: Mapped[str] = mapped_column(String(120), default="Рубли")
+    is_cash_rub: Mapped[bool] = mapped_column(Boolean, default=True)
+    highlights: Mapped[str] = mapped_column(Text, default="")
+    caveats: Mapped[list[str]] = mapped_column(JSON, default=list)
     bank: Mapped[Bank] = relationship(back_populates="cards")
     rules: Mapped[list["CashbackRule"]] = relationship(back_populates="card", cascade="all, delete-orphan")
 
@@ -47,6 +55,7 @@ class CashbackRule(Base):
     rounding_mode: Mapped[str] = mapped_column(String(30), default="FLOOR_RUB")
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+    requires_monthly_selection: Mapped[bool] = mapped_column(Boolean, default=False)
     rule_hash: Mapped[str] = mapped_column(String(64), unique=True)
     card: Mapped[Card] = relationship(back_populates="rules")
     category: Mapped[Category] = relationship()
@@ -58,6 +67,7 @@ class User(Base):
     session_token: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     cards: Mapped[list["UserCard"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    purchases: Mapped[list["PurchaseStat"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class UserCard(Base):
@@ -66,9 +76,10 @@ class UserCard(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     card_id: Mapped[int] = mapped_column(ForeignKey("cards.id"), index=True)
     custom_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    selected_category_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    selected_category_codes: Mapped[list[str]] = mapped_column(JSON, default=list)
     user: Mapped[User] = relationship(back_populates="cards")
     card: Mapped[Card] = relationship()
+    limits: Mapped[list["UserMonthlyLimit"]] = relationship(back_populates="user_card", cascade="all, delete-orphan")
 
 
 class UserMonthlyLimit(Base):
@@ -77,3 +88,17 @@ class UserMonthlyLimit(Base):
     user_card_id: Mapped[int] = mapped_column(ForeignKey("user_cards.id"), index=True)
     period_ym: Mapped[str] = mapped_column(String(7), index=True)
     used_cashback_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"))
+    user_card: Mapped[UserCard] = relationship(back_populates="limits")
+
+
+class PurchaseStat(Base):
+    __tablename__ = "purchase_stats"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    card_id: Mapped[int] = mapped_column(ForeignKey("cards.id"), index=True)
+    category_code: Mapped[str] = mapped_column(String(80))
+    amount_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    cashback_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    user: Mapped[User] = relationship(back_populates="purchases")
+    card: Mapped[Card] = relationship()

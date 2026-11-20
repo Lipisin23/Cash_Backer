@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -12,7 +17,7 @@ import {
 import { apiClient } from '../api/client';
 import { CategoryIcon } from '../components/CategoryIcon';
 import type { RecommendationItem } from '../types/api';
-import { formatDateRu, formatRub } from '../utils/format';
+import { formatDateRu, formatPercent, formatRub } from '../utils/format';
 
 interface QuickCalcScreenProps {
   onOpenCard: (cardId: string) => void;
@@ -21,22 +26,20 @@ interface QuickCalcScreenProps {
 
 const AMOUNT_PRESETS = ['500', '2500', '5000', '10000'];
 
-function formatTopHeading(count: number): string {
+function formatTopHeading(count: number, expanded: boolean): string {
   if (count <= 0) {
     return 'Ваши карты для оплаты';
   }
-  const mod100 = count % 100;
-  const mod10 = count % 10;
-  if (mod100 >= 11 && mod100 <= 14) {
-    return `Топ-${count} выгодных карт`;
+  if (expanded && count > 3) {
+    return `Все ваши карты (${count})`;
   }
-  if (mod10 === 1) {
-    return `Топ-${count} выгодная карта`;
+  if (count === 1) {
+    return 'Лучшая карта для оплаты';
   }
-  if (mod10 >= 2 && mod10 <= 4) {
-    return `Топ-${count} выгодные карты`;
+  if (count === 2) {
+    return '2 лучшие карты';
   }
-  return `Топ-${count} выгодных карт`;
+  return 'Топ-3 карты для оплаты';
 }
 
 export function QuickCalcScreen({
@@ -76,6 +79,7 @@ export function QuickCalcScreen({
         scope: 'my_cards',
       }),
     enabled: Number(normalizedAmount) > 0,
+    placeholderData: keepPreviousData,
   });
 
   const recordMutation = useMutation({
@@ -91,7 +95,7 @@ export function QuickCalcScreen({
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
       queryClient.invalidateQueries({ queryKey: ['stats'] });
       setPaidFeedback(
-        `Покупка зафиксирована: ${item.card_name}, +${item.cashback_rub} ₽ учтены в лимите и статистике`
+        `Покупка записана: ${item.card_name} (+${item.cashback_rub} ₽ учтены в лимите)`
       );
       window.setTimeout(() => setPaidFeedback(null), 4000);
     },
@@ -124,7 +128,7 @@ export function QuickCalcScreen({
     >
       <div className="rec-card-top">
         <span className={`rank-badge rank-${item.rank}`}>
-          {item.rank === 1 ? '№ 1 · Лучшая' : `№ ${item.rank}`}
+          {item.rank === 1 ? 'Лучший выбор' : `${item.rank} место`}
         </span>
         <div className="rec-badges">
           {item.is_limit_capped && (
@@ -152,7 +156,8 @@ export function QuickCalcScreen({
       <div className="rec-payout">
         <div className="payout-amount">+{formatRub(item.cashback_rub)}</div>
         <div className="payout-rate">
-          экономия · {item.reward_label}
+          {formatPercent(item.applied_rate_percent)} ·{' '}
+          {item.is_cash_rub ? 'рублями' : item.reward_label}
         </div>
       </div>
 
@@ -163,11 +168,15 @@ export function QuickCalcScreen({
           Остаток лимита:{' '}
           <strong>
             {item.remaining_limit_rub === null
-              ? 'Без лимита'
+              ? 'без лимита'
               : formatRub(item.remaining_limit_rub)}
           </strong>
         </span>
-        <span>до {formatDateRu(item.valid_until)}</span>
+        <span>
+          {item.valid_until
+            ? `до ${formatDateRu(item.valid_until)}`
+            : 'Бессрочно'}
+        </span>
       </div>
 
       <div className="rec-card-actions">
@@ -250,7 +259,7 @@ export function QuickCalcScreen({
 
           <div className="calc-block amount-block">
             <label className="field-label" htmlFor="amount-input">
-              2. Сумма чека
+              2. Сумма покупки
             </label>
             <div className="amount-input-wrap">
               <input
@@ -297,10 +306,10 @@ export function QuickCalcScreen({
       <section className="results-section">
         <div className="results-header">
           <h2 className="section-title">
-            <span key={displayedCount} className="heading-fade">
-              {formatTopHeading(displayedCount)}
+            <span key={`${displayedCount}-${showAllResults}`} className="heading-fade">
+              {formatTopHeading(displayedCount, showAllResults)}
             </span>
-            {isFetching && <span className="updating-pill">Пересчёт...</span>}
+            {isFetching && <span className="updating-pill">Обновление...</span>}
           </h2>
           {recommendation && otherResults.length > 0 && (
             <button
@@ -311,7 +320,7 @@ export function QuickCalcScreen({
             >
               <span>
                 {showAllResults
-                  ? 'Свернуть до Топ-3'
+                  ? 'Свернуть'
                   : `Показать все (${recommendation.all_results.length})`}
               </span>
               <ChevronDown size={16} className="show-all-chevron" />
@@ -335,23 +344,22 @@ export function QuickCalcScreen({
           recommendation &&
           recommendation.top_3.length === 0 && (
             <div className="state-box">
-              У вас пока нет добавленных карт — вы не можете оплатить покупку
-              картой, которой нет в кошельке.{' '}
+              В разделе «Мои карты» пока пусто.{' '}
               <button
                 type="button"
                 className="link-btn"
                 onClick={onGoToMyCards}
               >
-                Добавить свои карты в разделе «Мои карты»
+                Добавьте свои карты
               </button>
-              .
+              , чтобы увидеть расчёт кэшбэка по ним.
             </div>
           )}
 
         {Number(normalizedAmount) > 0 &&
           recommendation &&
           recommendation.top_3.length > 0 && (
-            <>
+            <div className={`results-stage ${isFetching ? 'is-fetching' : ''}`}>
               <div className="top3-grid">
                 {recommendation.top_3.map(renderRecCard)}
               </div>
@@ -368,7 +376,7 @@ export function QuickCalcScreen({
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
 
         {/* Предложение оформить более выгодную карту из каталога */}
@@ -382,8 +390,8 @@ export function QuickCalcScreen({
                 <div className="upsell-body">
                   <div className="upsell-eyebrow">
                     {recommendation.top_3.length > 0
-                      ? 'Выгоднее среди всех карт'
-                      : 'Лучший вариант для оформления'}
+                      ? 'Есть карта выгоднее'
+                      : 'Подойдёт для этой покупки'}
                   </div>
                   <div className="upsell-main">
                     <strong>{recommendation.better_catalog_offer.card_name}</strong>{' '}
@@ -393,7 +401,7 @@ export function QuickCalcScreen({
                     —{' '}
                     {recommendation.top_3.length > 0 ? (
                       <>
-                        сэкономите на{' '}
+                        вернёт на{' '}
                         <span className="upsell-highlight">
                           {formatRub(recommendation.better_catalog_offer.delta_rub)}
                         </span>{' '}
@@ -405,11 +413,11 @@ export function QuickCalcScreen({
                       </>
                     ) : (
                       <>
-                        сэкономите{' '}
+                        начислит{' '}
                         <span className="upsell-highlight">
                           +{formatRub(recommendation.better_catalog_offer.cashback_rub)}
                         </span>{' '}
-                        на этом чеке
+                        за эту покупку
                       </>
                     )}
                   </div>
