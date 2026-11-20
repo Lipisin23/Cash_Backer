@@ -200,11 +200,21 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                   const fallbackRule = uc.card.rules.find(
                     (r) => r.category_code === 'ALL_PURCHASES'
                   );
-                  const draftValue =
-                    limitDrafts[uc.id] ?? uc.used_cashback_rub.replace('.00', '');
+                  const serverLimitValue = uc.used_cashback_rub.replace(
+                    /\.00$/,
+                    ''
+                  );
+                  const draftValue = limitDrafts[uc.id] ?? serverLimitValue;
+                  const normalizedDraft = draftValue
+                    .trim()
+                    .replace(/\s+/g, '')
+                    .replace(',', '.');
+                  const isValidDraft = /^\d+(\.\d{1,2})?$/.test(
+                    normalizedDraft
+                  );
                   const isDirty =
                     limitDrafts[uc.id] !== undefined &&
-                    limitDrafts[uc.id] !== uc.used_cashback_rub.replace('.00', '');
+                    limitDrafts[uc.id] !== serverLimitValue;
 
                   const hasUnlimited = uc.card.rules.some(
                     (r) => r.monthly_limit_rub === null
@@ -306,10 +316,11 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
+                              disabled={!isValidDraft || limitMutation.isPending}
                               onClick={() =>
                                 limitMutation.mutate({
                                   userCardId: uc.id,
-                                  usedRub: limitDrafts[uc.id],
+                                  usedRub: normalizedDraft,
                                 })
                               }
                             >
@@ -317,6 +328,11 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                             </button>
                           )}
                         </div>
+                        {isDirty && !isValidDraft && (
+                          <div className="text-danger">
+                            Введите число (например, 450 или 450.50)
+                          </div>
+                        )}
                         <div className="text-muted">
                           Лимит:{' '}
                           {hasUnlimited

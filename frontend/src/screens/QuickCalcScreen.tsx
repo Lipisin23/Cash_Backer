@@ -63,7 +63,7 @@ export function QuickCalcScreen({
     if (!cleaned || !/^\d+(\.\d{0,2})?$/.test(cleaned)) {
       return '0.00';
     }
-    return cleaned;
+    return cleaned.endsWith('.') ? cleaned.slice(0, -1) : cleaned;
   }, [amountInput]);
 
   const {
@@ -299,6 +299,13 @@ export function QuickCalcScreen({
         <div className="toast-banner">
           <CheckCircle2 size={18} />
           <span>{paidFeedback}</span>
+        </div>
+      )}
+
+      {recordMutation.isError && (
+        <div className="state-box state-error">
+          Не удалось записать покупку:{' '}
+          {(recordMutation.error as Error).message}
         </div>
       )}
 

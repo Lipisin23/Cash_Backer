@@ -11,7 +11,9 @@ import type {
 
 const USE_HTTP_API = import.meta.env.VITE_API_MODE !== 'mock';
 
-async function httpRequest<T>(path: string, init?: RequestInit): Promise<T> {
+let sessionBootstrapPromise: Promise<void> | null = null;
+
+async function rawHttpRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getOrCreateSessionToken();
   const res = await fetch(`/api/v1${path}`, {
     ...init,
@@ -27,6 +29,21 @@ async function httpRequest<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(`API ${res.status}: ${text || res.statusText}`);
   }
   return (await res.json()) as T;
+}
+
+function ensureSessionReady(): Promise<void> {
+  if (!USE_HTTP_API) return Promise.resolve();
+  if (!sessionBootstrapPromise) {
+    sessionBootstrapPromise = rawHttpRequest<UserCard[]>('/my-cards')
+      .then(() => undefined)
+      .catch(() => undefined);
+  }
+  return sessionBootstrapPromise;
+}
+
+async function httpRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  await ensureSessionReady();
+  return rawHttpRequest<T>(path, init);
 }
 
 export const apiClient = {
@@ -68,7 +85,12 @@ export const apiClient = {
   },
 
   getMyCards(): Promise<UserCard[]> {
-    return USE_HTTP_API ? httpRequest('/my-cards') : mockApi.getMyCards();
+    if (!USE_HTTP_API) return mockApi.getMyCards();
+    const req = rawHttpRequest<UserCard[]>('/my-cards');
+    if (!sessionBootstrapPromise) {
+      sessionBootstrapPromise = req.then(() => undefined, () => undefined);
+    }
+    return req;
   },
 
   addMyCard(cardId: string): Promise<UserCard[]> {
