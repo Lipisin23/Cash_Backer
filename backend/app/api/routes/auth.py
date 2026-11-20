@@ -27,9 +27,11 @@ def register(
         raise HTTPException(status_code=409, detail="account already authenticated")
 
     token = new_session_token()
-    user = existing_user or User(session_token=token)
-    user.email = email
-    user.password_hash = hash_password(payload.password)
+    user = User(
+        email=email,
+        password_hash=hash_password(payload.password),
+        session_token=token,
+    )
     db.add(user)
     db.flush()
     db.add(UserSession(user_id=user.id, token=token))

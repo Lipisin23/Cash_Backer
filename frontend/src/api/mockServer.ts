@@ -459,21 +459,13 @@ export const mockApi = {
     getOrCreateSessionToken();
     const stored = loadStoredUserCards();
     if (!stored.some((uc) => uc.card_id === cardId)) {
-      const today = getCurrentDateIso();
       const seed = SEED_CARDS.find((c) => c.id === cardId);
       if (!seed) throw new Error('Карта не найдена');
-      const detail = buildCardDetail(seed, today);
-      const defaultSelected = detail.requires_category_selection
-        ? detail.rules
-            .filter((r) => r.requires_monthly_selection)
-            .slice(0, detail.max_selected_categories)
-            .map((r) => r.category_code)
-        : [];
       stored.push({
         id: `uc-${Date.now()}`,
         card_id: cardId,
         custom_label: null,
-        selected_category_codes: defaultSelected,
+        selected_category_codes: [],
         used_cashback_rub: '0.00',
         period_ym: getCurrentPeriodYm(),
       });

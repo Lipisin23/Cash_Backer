@@ -71,13 +71,22 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         assert empty_recs.json()["top_3"] == []
         assert empty_recs.json()["better_catalog_offer"] is not None
 
-        # User adds real cards explicitly; initial used_cashback_rub is 0.00
+        # User adds real cards explicitly; initial used_cashback_rub is 0.00 and no categories auto-selected
         for slug in ("apelsinovaya-x5", "tbank-black", "ozon-karta", "raiffeisen-cashback"):
             res = client.post("/api/v1/my-cards", headers=headers, json={"card_id": slug})
             assert res.status_code == 201
         wallet = client.get("/api/v1/my-cards", headers=headers).json()
         assert len(wallet) == 4
         assert all(uc["used_cashback_rub"] == "0.00" for uc in wallet)
+        assert all(uc["selected_category_codes"] == [] for uc in wallet)
+
+        # Explicitly select elevated category on T-Bank Black
+        tbank_uc = next(uc for uc in wallet if uc["card"]["slug"] == "tbank-black")
+        assert client.patch(
+            f"/api/v1/my-cards/{tbank_uc['id']}",
+            headers=headers,
+            json={"selected_category_codes": ["SUPERMARKETS"]},
+        ).status_code == 200
 
         recs = client.post(
             "/api/v1/recommendations",
@@ -129,7 +138,7 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         assert deleted.status_code == 200
         assert len(deleted.json()) == 4
 
-        # Auth flow: anonymous session -> register preserves cards -> logout -> login
+        # Auth flow: registering a new account ALWAYS starts clean (0 cards, 0 used limits)
         assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
 
         reg = client.post(
@@ -139,11 +148,22 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         )
         assert reg.status_code == 201
         assert reg.json()["email"] == "user@example.com"
+        reg_token = reg.json()["session_token"]
+        assert reg_token
 
-        me_auth = client.get("/api/v1/auth/me")
+        me_auth = client.get("/api/v1/auth/me", headers={"x-session-token": reg_token})
         assert me_auth.status_code == 200
         assert me_auth.json()["email"] == "user@example.com"
-        assert len(client.get("/api/v1/my-cards").json()) == 4
+        assert client.get("/api/v1/my-cards", headers={"x-session-token": reg_token}).json() == []
+
+        # User adds 4 cards to their newly registered account
+        for slug in ("apelsinovaya-x5", "tbank-black", "ozon-karta", "raiffeisen-cashback"):
+            assert client.post(
+                "/api/v1/my-cards",
+                headers={"x-session-token": reg_token},
+                json={"card_id": slug},
+            ).status_code == 201
+        assert len(client.get("/api/v1/my-cards", headers={"x-session-token": reg_token}).json()) == 4
 
         dup = client.post(
             "/api/v1/auth/register",
@@ -151,7 +171,7 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         )
         assert dup.status_code == 409
 
-        assert client.post("/api/v1/auth/logout").status_code == 204
+        assert client.post("/api/v1/auth/logout", headers={"x-session-token": reg_token}).status_code == 204
         assert client.get("/api/v1/auth/me").status_code == 401
 
         assert client.post(

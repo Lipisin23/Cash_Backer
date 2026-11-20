@@ -8,7 +8,6 @@ from app.api.deps import require_user
 from app.core.db import get_db
 from app.models import User, UserCard, UserMonthlyLimit
 from app.schemas import LimitPatch, MyCardCategoriesPatch, MyCardCreate, UserCardOut
-from app.services.calculation import is_rule_active_on
 from app.services.serializers import list_user_cards, resolve_card
 
 router = APIRouter()
@@ -31,14 +30,6 @@ def add_my_card(
     existing = db.scalar(select(UserCard).where(UserCard.user_id == user.id, UserCard.card_id == c.id))
     if not existing:
         selected = list(payload.selected_category_codes)
-        if not selected and c.requires_category_selection:
-            today = date.today()
-            selectable = [
-                r.category.code
-                for r in c.rules
-                if is_rule_active_on(r, today) and r.requires_monthly_selection
-            ]
-            selected = selectable[: c.max_selected_categories]
         row = UserCard(
             user_id=user.id,
             card_id=c.id,
