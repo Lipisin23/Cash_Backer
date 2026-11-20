@@ -223,4 +223,11 @@ export const apiClient = {
     rotateSessionToken();
     sessionBootstrapPromise = null;
   },
+
+  async deleteAccount(): Promise<void> {
+    if (!USE_HTTP_API) return mockApi.deleteAccount();
+    await rawHttpRequest<void>('/auth/me', { method: 'DELETE' });
+    rotateSessionToken();
+    sessionBootstrapPromise = null;
+  },
 };

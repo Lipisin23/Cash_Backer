@@ -213,5 +213,13 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         assert device2.post("/api/v1/auth/logout", headers={"x-session-token": d2_token}).status_code == 204
         assert device2.get("/api/v1/auth/me", headers={"x-session-token": d2_token}).status_code == 401
         assert client.get("/api/v1/auth/me").status_code == 200
+
+        # Account deletion removes user, cards, stats, and all sessions
+        assert client.delete("/api/v1/auth/me").status_code == 204
+        assert client.get("/api/v1/auth/me").status_code == 401
+        assert client.post(
+            "/api/v1/auth/login",
+            json={"email": "user@example.com", "password": "secret123"},
+        ).status_code == 401
     finally:
         app.dependency_overrides.clear()

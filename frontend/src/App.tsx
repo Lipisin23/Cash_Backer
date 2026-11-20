@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, CreditCard, LogIn, LogOut, User, Wallet } from 'lucide-react';
+import {
+  Calculator,
+  CreditCard,
+  LogIn,
+  LogOut,
+  Trash2,
+  User,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { apiClient } from './api/client';
 import { AuthModal } from './components/AuthModal';
 import { CardDetailModal } from './components/CardDetailModal';
@@ -15,6 +24,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('calc');
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
 
   const { data: myCards = [] } = useQuery({
     queryKey: ['my-cards'],
@@ -29,6 +39,17 @@ export function App() {
   const logoutMutation = useMutation({
     mutationFn: () => apiClient.logout(),
     onSuccess: () => {
+      queryClient.setQueryData(['auth-me'], null);
+      queryClient.invalidateQueries({ queryKey: ['my-cards'] });
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+    },
+  });
+
+  const deleteAccountMutation = useMutation({
+    mutationFn: () => apiClient.deleteAccount(),
+    onSuccess: () => {
+      setShowDeleteAccountModal(false);
       queryClient.setQueryData(['auth-me'], null);
       queryClient.invalidateQueries({ queryKey: ['my-cards'] });
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
@@ -112,6 +133,18 @@ export function App() {
                 >
                   <LogOut size={14} /> Выйти
                 </button>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn-danger"
+                  onClick={() => {
+                    deleteAccountMutation.reset();
+                    setShowDeleteAccountModal(true);
+                  }}
+                  title="Удалить аккаунт"
+                  aria-label="Удалить аккаунт"
+                >
+                  <Trash2 size={15} />
+                </button>
               </>
             ) : (
               <button
@@ -172,6 +205,76 @@ export function App() {
             queryClient.invalidateQueries({ queryKey: ['stats'] });
           }}
         />
+      )}
+
+      {showDeleteAccountModal && account && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            if (!deleteAccountMutation.isPending) {
+              setShowDeleteAccountModal(false);
+            }
+          }}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="modal-panel auth-modal-panel"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <h2 className="modal-title">Удалить аккаунт?</h2>
+                <p className="section-subtitle">{account.email}</p>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={deleteAccountMutation.isPending}
+                onClick={() => setShowDeleteAccountModal(false)}
+                aria-label="Закрыть"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <p className="delete-account-warning">
+                Аккаунт, все добавленные карты, выбранные категории, лимиты и
+                история покупок будут удалены безвозвратно.
+              </p>
+
+              {deleteAccountMutation.isError && (
+                <div className="state-box state-error">
+                  Не удалось удалить аккаунт:{' '}
+                  {(deleteAccountMutation.error as Error).message}
+                </div>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={deleteAccountMutation.isPending}
+                  onClick={() => setShowDeleteAccountModal(false)}
+                >
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={deleteAccountMutation.isPending}
+                  onClick={() => deleteAccountMutation.mutate()}
+                >
+                  <Trash2 size={15} />{' '}
+                  {deleteAccountMutation.isPending
+                    ? 'Удаляем...'
+                    : 'Да, удалить аккаунт'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

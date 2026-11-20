@@ -671,4 +671,11 @@ export const mockApi = {
     localStorage.removeItem(STORAGE_KEYS.ACCOUNT_EMAIL);
     rotateSessionToken();
   },
+
+  async deleteAccount(): Promise<void> {
+    localStorage.removeItem(STORAGE_KEYS.ACCOUNT_EMAIL);
+    localStorage.removeItem(STORAGE_KEYS.USER_CARDS);
+    localStorage.removeItem(STORAGE_KEYS.STATS);
+    rotateSessionToken();
+  },
 };

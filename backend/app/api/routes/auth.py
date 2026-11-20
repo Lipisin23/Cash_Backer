@@ -83,6 +83,19 @@ def me(user: User = Depends(require_user)):
     return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at)
 
 
+@router.delete("/auth/me", status_code=204)
+def delete_account(
+    response: Response,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    if not user.email:
+        raise HTTPException(status_code=401, detail="account required")
+    db.delete(user)
+    db.commit()
+    response.delete_cookie("session_token")
+
+
 @router.post("/session")
 def create_session(response: Response, db: Session = Depends(get_db)):
     token = new_session_token()
