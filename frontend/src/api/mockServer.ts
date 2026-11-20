@@ -1,5 +1,4 @@
 import {
-  INITIAL_USER_CARDS,
   SEED_BANKS,
   SEED_CARDS,
   SEED_CATEGORIES,
@@ -25,8 +24,8 @@ import type {
 
 const STORAGE_KEYS = {
   SESSION_TOKEN: 'sovetnik_session_token',
-  USER_CARDS: 'sovetnik_user_cards_v2',
-  STATS: 'sovetnik_stats_v2',
+  USER_CARDS: 'sovetnik_user_cards_v3',
+  STATS: 'sovetnik_stats_v3',
   ACCOUNT_EMAIL: 'sovetnik_account_email',
 } as const;
 
@@ -144,12 +143,7 @@ function loadStoredUserCards(): StoredUserCard[] {
   const periodYm = getCurrentPeriodYm();
   const raw = localStorage.getItem(STORAGE_KEYS.USER_CARDS);
   if (!raw) {
-    const initial: StoredUserCard[] = INITIAL_USER_CARDS.map((item) => ({
-      ...item,
-      period_ym: periodYm,
-    }));
-    localStorage.setItem(STORAGE_KEYS.USER_CARDS, JSON.stringify(initial));
-    return initial;
+    return [];
   }
   try {
     const parsed = JSON.parse(raw) as StoredUserCard[];

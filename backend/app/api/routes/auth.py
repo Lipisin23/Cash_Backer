@@ -2,7 +2,7 @@ from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import current_user, require_user, seed_starter_cards_for_user, set_session_cookie
+from app.api.deps import current_user, require_user, set_session_cookie
 from app.core.db import get_db
 from app.core.security import hash_password, new_session_token, normalize_email, verify_password
 from app.models import User, UserSession
@@ -26,7 +26,6 @@ def register(
     if existing_user and existing_user.email:
         raise HTTPException(status_code=409, detail="account already authenticated")
 
-    is_new_user = existing_user is None
     token = new_session_token()
     user = existing_user or User(session_token=token)
     user.email = email
@@ -36,8 +35,6 @@ def register(
     db.add(UserSession(user_id=user.id, token=token))
     db.commit()
     db.refresh(user)
-    if is_new_user:
-        seed_starter_cards_for_user(db, user)
     set_session_cookie(response, token)
     return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at, session_token=token)
 

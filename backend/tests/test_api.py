@@ -57,9 +57,27 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         assert detail.status_code == 200
         assert len(detail.json()["rules"]) >= 4
 
+        # Fresh user starts with 0 cards and 0 used limits (no stubs/pre-seeded cards)
         my_cards = client.get("/api/v1/my-cards", headers=headers)
         assert my_cards.status_code == 200
-        assert len(my_cards.json()) == 4
+        assert my_cards.json() == []
+
+        empty_recs = client.post(
+            "/api/v1/recommendations",
+            headers=headers,
+            json={"category_code": "SUPERMARKETS", "amount_rub": "2500", "scope": "my_cards"},
+        )
+        assert empty_recs.status_code == 200
+        assert empty_recs.json()["top_3"] == []
+        assert empty_recs.json()["better_catalog_offer"] is not None
+
+        # User adds real cards explicitly; initial used_cashback_rub is 0.00
+        for slug in ("apelsinovaya-x5", "tbank-black", "ozon-karta", "raiffeisen-cashback"):
+            res = client.post("/api/v1/my-cards", headers=headers, json={"card_id": slug})
+            assert res.status_code == 201
+        wallet = client.get("/api/v1/my-cards", headers=headers).json()
+        assert len(wallet) == 4
+        assert all(uc["used_cashback_rub"] == "0.00" for uc in wallet)
 
         recs = client.post(
             "/api/v1/recommendations",
@@ -149,10 +167,10 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         assert good_login.json()["session_token"]
         assert len(client.get("/api/v1/my-cards").json()) == 4
 
-        # Multi-device sync: second device opens site (anon) and logs into same account
+        # Multi-device sync: second device opens site (starts empty) and logs into same account
         device2 = TestClient(app)
         d2_headers = {"x-session-token": "anon_device_2"}
-        assert len(device2.get("/api/v1/my-cards", headers=d2_headers).json()) == 4
+        assert device2.get("/api/v1/my-cards", headers=d2_headers).json() == []
 
         # Device 1 deletes one card (leaving 3 cards)
         first_card_id = client.get("/api/v1/my-cards").json()[0]["card_id"]
