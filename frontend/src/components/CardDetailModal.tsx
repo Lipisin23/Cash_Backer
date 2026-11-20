@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { CardCover } from './CardCover';
 import { formatDateRu, formatPercent, formatRub } from '../utils/format';
 
 interface CardDetailModalProps {
@@ -57,17 +58,26 @@ export function CardDetailModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <div>
+          <div className="modal-header-main">
             {card ? (
               <>
-                <div className="bank-pill">
-                  <span
-                    className="bank-dot"
-                    style={{ backgroundColor: card.bank.accent_color }}
-                  />
-                  {card.bank.name}
+                <CardCover
+                  slug={card.slug}
+                  bankSlug={card.bank.slug}
+                  cardName={card.name}
+                  bankName={card.bank.name}
+                  size="lg"
+                />
+                <div>
+                  <div className="bank-pill">
+                    <span
+                      className="bank-dot"
+                      style={{ backgroundColor: card.bank.accent_color }}
+                    />
+                    {card.bank.name}
+                  </div>
+                  <h2 className="modal-title">{card.name}</h2>
                 </div>
-                <h2 className="modal-title">{card.name}</h2>
               </>
             ) : (
               <h2 className="modal-title">Условия карты</h2>

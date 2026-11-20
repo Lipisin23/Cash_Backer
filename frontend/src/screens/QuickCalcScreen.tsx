@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { CardCover } from '../components/CardCover';
 import { CategoryIcon } from '../components/CategoryIcon';
 import type { RecommendationItem } from '../types/api';
 import { formatDateRu, formatPercent, formatRub } from '../utils/format';
@@ -143,14 +144,23 @@ export function QuickCalcScreen({
       </div>
 
       <div className="rec-card-identity">
-        <div className="bank-pill">
-          <span
-            className="bank-dot"
-            style={{ backgroundColor: item.bank_accent }}
-          />
-          {item.bank_name}
+        <div className="rec-card-identity-text">
+          <div className="bank-pill">
+            <span
+              className="bank-dot"
+              style={{ backgroundColor: item.bank_accent }}
+            />
+            {item.bank_name}
+          </div>
+          <h3 className="rec-card-name">{item.card_name}</h3>
         </div>
-        <h3 className="rec-card-name">{item.card_name}</h3>
+        <CardCover
+          slug={item.card_slug}
+          bankSlug={item.bank_slug}
+          cardName={item.card_name}
+          bankName={item.bank_name}
+          size="sm"
+        />
       </div>
 
       <div className="rec-payout">
@@ -391,11 +401,14 @@ export function QuickCalcScreen({
           recommendation?.better_catalog_offer && (
             <div className="upsell-banner">
               <div className="upsell-left">
-                <div className="upsell-icon">
-                  <Sparkles size={18} />
-                </div>
+                <CardCover
+                  cardName={recommendation.better_catalog_offer.card_name}
+                  bankName={recommendation.better_catalog_offer.bank_name}
+                  size="sm"
+                />
                 <div className="upsell-body">
                   <div className="upsell-eyebrow">
+                    <Sparkles size={12} />{' '}
                     {recommendation.top_3.length > 0
                       ? 'Есть карта выгоднее'
                       : 'Подойдёт для этой покупки'}

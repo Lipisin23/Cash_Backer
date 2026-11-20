@@ -745,11 +745,99 @@ code {
   box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.06);
 }
 
+.rec-card-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rec-card-identity-text {
+  min-width: 0;
+  flex: 1;
+}
+
 .rec-card-name {
   margin: 4px 0 0;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
+}
+
+/* Bank card covers */
+.card-cover {
+  position: relative;
+  flex-shrink: 0;
+  aspect-ratio: 1.586 / 1;
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transition: transform var(--dur-med) var(--ease-smooth), box-shadow var(--dur-med) var(--ease-smooth);
+}
+
+.card-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.04) 42%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+.card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.card-cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 6px 8px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.card-cover-xs {
+  width: 64px;
+  border-radius: 6px;
+}
+
+.card-cover-sm {
+  width: 82px;
+  border-radius: 8px;
+}
+
+.card-cover-md {
+  width: 96px;
+  border-radius: 9px;
+}
+
+.card-cover-lg {
+  width: 148px;
+  border-radius: 12px;
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.rec-card:hover .card-cover,
+.catalog-card:hover .card-cover {
+  transform: rotate(-2.5deg) scale(1.04);
+  box-shadow:
+    0 8px 18px rgba(15, 23, 42, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 
 .rec-payout {
@@ -845,6 +933,9 @@ code {
 }
 
 .upsell-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1100,6 +1191,12 @@ code {
   background: var(--surface-muted);
 }
 
+.wallet-card-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .wallet-card-name {
   font-weight: 700;
   font-size: 15px;
@@ -1267,12 +1364,20 @@ code {
   box-shadow: var(--shadow-hover);
 }
 
-.catalog-card-top {
+.catalog-cover-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.catalog-card-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
 }
 
 .badge-rub {
@@ -1398,6 +1503,13 @@ code {
   align-items: flex-start;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.modal-header-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .modal-title {

@@ -8,6 +8,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { CardCover } from '../components/CardCover';
 import type { UserCard } from '../types/api';
 import { formatPercent, formatPeriodRu, formatRub } from '../utils/format';
 
@@ -228,21 +229,32 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                   return (
                     <tr key={uc.id}>
                       <td>
-                        <div className="bank-pill">
-                          <span
-                            className="bank-dot"
-                            style={{ backgroundColor: uc.card.bank.accent_color }}
+                        <div className="wallet-card-cell">
+                          <CardCover
+                            slug={uc.card.slug}
+                            bankSlug={uc.card.bank.slug}
+                            cardName={uc.card.name}
+                            bankName={uc.card.bank.name}
+                            size="xs"
                           />
-                          {uc.card.bank.name}
-                        </div>
-                        <div className="wallet-card-name">{uc.card.name}</div>
-                        <div className="text-muted">{uc.card.reward_label}</div>
-                        {fallbackRule && (
-                          <div className="text-muted">
-                            На всё остальное:{' '}
-                            {formatPercent(fallbackRule.rate_percent)}
+                          <div>
+                            <div className="bank-pill">
+                              <span
+                                className="bank-dot"
+                                style={{ backgroundColor: uc.card.bank.accent_color }}
+                              />
+                              {uc.card.bank.name}
+                            </div>
+                            <div className="wallet-card-name">{uc.card.name}</div>
+                            <div className="text-muted">{uc.card.reward_label}</div>
+                            {fallbackRule && (
+                              <div className="text-muted">
+                                На всё остальное:{' '}
+                                {formatPercent(fallbackRule.rate_percent)}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </td>
 
                       <td>

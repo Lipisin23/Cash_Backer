@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, CreditCard, Plus, Search } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { CardCover } from '../components/CardCover';
 import { formatPercent } from '../utils/format';
 
 interface CatalogScreenProps {
@@ -112,19 +113,28 @@ export function CatalogScreen({
               return (
                 <article key={card.id} className="catalog-card">
                   <div>
-                    <div className="catalog-card-top">
-                      <div className="bank-pill">
+                    <div className="catalog-cover-row">
+                      <CardCover
+                        slug={card.slug}
+                        bankSlug={card.bank.slug}
+                        cardName={card.name}
+                        bankName={card.bank.name}
+                        size="md"
+                      />
+                      <div className="catalog-card-top">
+                        <div className="bank-pill">
+                          <span
+                            className="bank-dot"
+                            style={{ backgroundColor: card.bank.accent_color }}
+                          />
+                          {card.bank.name}
+                        </div>
                         <span
-                          className="bank-dot"
-                          style={{ backgroundColor: card.bank.accent_color }}
-                        />
-                        {card.bank.name}
+                          className={`badge ${card.is_cash_rub ? 'badge-rub' : 'badge-points'}`}
+                        >
+                          {card.reward_label}
+                        </span>
                       </div>
-                      <span
-                        className={`badge ${card.is_cash_rub ? 'badge-rub' : 'badge-points'}`}
-                      >
-                        {card.reward_label}
-                      </span>
                     </div>
                     <h2 className="catalog-card-title">{card.name}</h2>
                     <p className="catalog-highlights">{card.highlights}</p>
