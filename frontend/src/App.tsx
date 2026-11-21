@@ -24,6 +24,7 @@ type ActiveTab = 'calc' | 'my-cards' | 'catalog';
 export function App() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ActiveTab>('calc');
+  const [guestMode, setGuestMode] = useState(false);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
@@ -65,6 +66,8 @@ export function App() {
   const logoutMutation = useMutation({
     mutationFn: () => apiClient.logout(),
     onSuccess: () => {
+      setGuestMode(false);
+      setActiveTab('calc');
       queryClient.setQueryData(['auth-me'], null);
       queryClient.invalidateQueries({ queryKey: ['my-cards'] });
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
@@ -77,6 +80,8 @@ export function App() {
     onSuccess: () => {
       setDeletePassword('');
       setShowDeleteAccountModal(false);
+      setGuestMode(false);
+      setActiveTab('calc');
       queryClient.setQueryData(['auth-me'], null);
       queryClient.invalidateQueries({ queryKey: ['my-cards'] });
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
@@ -108,6 +113,14 @@ export function App() {
     },
   });
 
+  const handleToggleWallet = (cardId: string, currentlyInWallet: boolean) => {
+    if (!account) {
+      setAuthModalMode('login');
+      return;
+    }
+    toggleWalletMutation.mutate({ cardId, currentlyInWallet });
+  };
+
   if (isAuthLoading) {
     return (
       <div className="landing-loading">
@@ -123,10 +136,14 @@ export function App() {
 
   return (
     <>
-      {!account ? (
+      {!account && !guestMode ? (
         <LandingScreen
           onLogin={() => setAuthModalMode('login')}
           onRegister={() => setAuthModalMode('register')}
+          onGuestExplore={() => {
+            setGuestMode(true);
+            setActiveTab('calc');
+          }}
         />
       ) : (
         <div className="app-shell">
@@ -153,9 +170,15 @@ export function App() {
             <button
               type="button"
               className={`nav-tab ${activeTab === 'my-cards' ? 'active' : ''}`}
-              onClick={() => setActiveTab('my-cards')}
+              onClick={() => {
+                if (!account) {
+                  setAuthModalMode('login');
+                  return;
+                }
+                setActiveTab('my-cards');
+              }}
             >
-              <Wallet size={16} /> Мои карты ({myCards.length})
+              <Wallet size={16} /> Мои карты{account ? ` (${myCards.length})` : ''}
             </button>
             <button
               type="button"
@@ -239,12 +262,21 @@ export function App() {
         <div key={activeTab} className="screen-enter">
           {activeTab === 'calc' && (
             <QuickCalcScreen
+              isAuthenticated={Boolean(account)}
+              myCardsCount={myCards.length}
               onOpenCard={setSelectedCardId}
-              onGoToMyCards={() => setActiveTab('my-cards')}
+              onGoToMyCards={() => {
+                if (!account) {
+                  setAuthModalMode('login');
+                  return;
+                }
+                setActiveTab('my-cards');
+              }}
+              onRequireLogin={() => setAuthModalMode('login')}
             />
           )}
 
-          {activeTab === 'my-cards' && (
+          {activeTab === 'my-cards' && account && (
             <MyCardsScreen onOpenCard={setSelectedCardId} />
           )}
 
@@ -252,9 +284,7 @@ export function App() {
             <CatalogScreen
               userCardIds={userCardIds}
               onOpenCard={setSelectedCardId}
-              onToggleWallet={(cardId, currentlyInWallet) =>
-                toggleWalletMutation.mutate({ cardId, currentlyInWallet })
-              }
+              onToggleWallet={handleToggleWallet}
             />
           )}
         </div>
@@ -265,9 +295,7 @@ export function App() {
           cardId={selectedCardId}
           isUserCard={userCardIds.has(selectedCardId)}
           onClose={() => setSelectedCardId(null)}
-          onToggleWallet={(cardId, currentlyInWallet) =>
-            toggleWalletMutation.mutate({ cardId, currentlyInWallet })
-          }
+          onToggleWallet={handleToggleWallet}
         />
       )}
 

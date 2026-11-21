@@ -28,13 +28,35 @@ import {
 } from '../utils/format';
 
 interface QuickCalcScreenProps {
+  isAuthenticated: boolean;
+  myCardsCount: number;
   onOpenCard: (cardId: string) => void;
   onGoToMyCards: () => void;
+  onRequireLogin: () => void;
 }
 
 const AMOUNT_PRESETS = ['500', '2500', '5000', '10000'];
 
-function formatTopHeading(count: number, expanded: boolean): string {
+function formatTopHeading(
+  count: number,
+  expanded: boolean,
+  scope: 'my_cards' | 'all'
+): string {
+  if (scope === 'all') {
+    if (count <= 0) {
+      return 'Карты каталога для оплаты';
+    }
+    if (expanded && count > 3) {
+      return `Все карты каталога (${count})`;
+    }
+    if (count === 1) {
+      return 'Лучшая карта каталога';
+    }
+    if (count === 2) {
+      return '2 лучшие карты каталога';
+    }
+    return 'Топ-3 карты каталога';
+  }
   if (count <= 0) {
     return 'Ваши карты для оплаты';
   }
@@ -51,15 +73,32 @@ function formatTopHeading(count: number, expanded: boolean): string {
 }
 
 export function QuickCalcScreen({
+  isAuthenticated,
+  myCardsCount,
   onOpenCard,
   onGoToMyCards,
+  onRequireLogin,
 }: QuickCalcScreenProps) {
   const queryClient = useQueryClient();
   const [selectedCategory, setSelectedCategory] = useState<string>('SUPERMARKETS');
   const [categorySearch, setCategorySearch] = useState<string>('');
   const [amountInput, setAmountInput] = useState<string>('');
+  const [scopeOverride, setScopeOverride] = useState<'my_cards' | 'all' | null>(null);
   const [showAllResults, setShowAllResults] = useState<boolean>(false);
   const [paidFeedback, setPaidFeedback] = useState<string | null>(null);
+
+  const effectiveScope: 'my_cards' | 'all' = !isAuthenticated
+    ? 'all'
+    : scopeOverride ?? (myCardsCount > 0 ? 'my_cards' : 'all');
+
+  const handleSelectScope = (nextScope: 'my_cards' | 'all') => {
+    if (nextScope === 'my_cards' && !isAuthenticated) {
+      onRequireLogin();
+      return;
+    }
+    setScopeOverride(nextScope);
+    setShowAllResults(false);
+  };
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
@@ -79,12 +118,12 @@ export function QuickCalcScreen({
     isFetching,
     error,
   } = useQuery({
-    queryKey: ['recommendations', selectedCategory, normalizedAmount, 'my_cards'],
+    queryKey: ['recommendations', selectedCategory, normalizedAmount, effectiveScope],
     queryFn: () =>
       apiClient.getRecommendations({
         category_code: selectedCategory,
         amount_rub: normalizedAmount,
-        scope: 'my_cards',
+        scope: effectiveScope,
       }),
     enabled: Number(normalizedAmount) > 0,
     placeholderData: keepPreviousData,
@@ -139,6 +178,9 @@ export function QuickCalcScreen({
           {item.rank === 1 ? 'Лучший выбор' : `${item.rank} место`}
         </span>
         <div className="rec-badges">
+          {effectiveScope === 'all' && item.is_user_card && (
+            <span className="badge badge-wallet">В кошельке</span>
+          )}
           {item.is_limit_capped && (
             <span className="badge badge-warn">
               <AlertTriangle size={12} /> Потолок лимита
@@ -206,7 +248,7 @@ export function QuickCalcScreen({
         >
           Условия карты
         </button>
-        {item.is_user_card && (
+        {item.is_user_card ? (
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -216,6 +258,17 @@ export function QuickCalcScreen({
           >
             Оплатил этой картой
           </button>
+        ) : (
+          sanitizeHttpUrl(item.apply_url) && (
+            <a
+              className="btn btn-primary btn-sm"
+              href={sanitizeHttpUrl(item.apply_url)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Оформить <ExternalLink size={13} />
+            </a>
+          )
         )}
       </div>
     </article>
@@ -229,9 +282,26 @@ export function QuickCalcScreen({
           <div>
             <h1 className="section-title">Какую карту достать на кассе?</h1>
             <p className="section-subtitle">
-              Выберите категорию и сумму — подскажем, какой из ваших карт
-              выгоднее оплатить.
+              {effectiveScope === 'my_cards'
+                ? 'Выберите категорию и сумму — подскажем, какой из ваших карт выгоднее оплатить.'
+                : 'Сравниваем все 12 карт каталога по категории и сумме покупки.'}
             </p>
+          </div>
+          <div className="scope-switch" role="group" aria-label="Режим расчёта">
+            <button
+              type="button"
+              className={`scope-tab ${effectiveScope === 'my_cards' ? 'active' : ''}`}
+              onClick={() => handleSelectScope('my_cards')}
+            >
+              Мои карты{isAuthenticated ? ` (${myCardsCount})` : ''}
+            </button>
+            <button
+              type="button"
+              className={`scope-tab ${effectiveScope === 'all' ? 'active' : ''}`}
+              onClick={() => handleSelectScope('all')}
+            >
+              Все карты каталога
+            </button>
           </div>
         </div>
 
@@ -336,8 +406,8 @@ export function QuickCalcScreen({
       <section className="results-section">
         <div className="results-header">
           <h2 className="section-title">
-            <span key={`${displayedCount}-${showAllResults}`} className="heading-fade">
-              {formatTopHeading(displayedCount, showAllResults)}
+            <span key={`${displayedCount}-${showAllResults}-${effectiveScope}`} className="heading-fade">
+              {formatTopHeading(displayedCount, showAllResults, effectiveScope)}
             </span>
             {isFetching && <span className="updating-pill">Обновление...</span>}
           </h2>
@@ -374,15 +444,29 @@ export function QuickCalcScreen({
           recommendation &&
           recommendation.top_3.length === 0 && (
             <div className="state-box">
-              В разделе «Мои карты» пока пусто.{' '}
-              <button
-                type="button"
-                className="link-btn"
-                onClick={onGoToMyCards}
-              >
-                Добавьте свои карты
-              </button>
-              , чтобы увидеть расчёт кэшбэка по ним.
+              {effectiveScope === 'my_cards' ? (
+                <>
+                  В разделе «Мои карты» пока пусто.{' '}
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={onGoToMyCards}
+                  >
+                    Добавьте свои карты
+                  </button>{' '}
+                  или{' '}
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => handleSelectScope('all')}
+                  >
+                    посмотрите расчёт по всему каталогу
+                  </button>
+                  .
+                </>
+              ) : (
+                'По выбранной категории и сумме подходящих карт не найдено.'
+              )}
             </div>
           )}
 

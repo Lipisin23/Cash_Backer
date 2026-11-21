@@ -5,6 +5,7 @@ import { CardCover } from '../components/CardCover';
 interface LandingScreenProps {
   onLogin: () => void;
   onRegister: () => void;
+  onGuestExplore: () => void;
 }
 
 const SHOWCASE_CARDS = [
@@ -20,7 +21,7 @@ const SHOWCASE_CARDS = [
   { slug: 'mts-dengi', bankSlug: 'mts', cardName: 'МТС Деньги', bankName: 'МТС Банк' },
 ] as const;
 
-export function LandingScreen({ onLogin, onRegister }: LandingScreenProps) {
+export function LandingScreen({ onLogin, onRegister, onGuestExplore }: LandingScreenProps) {
   const angleStep = 360 / SHOWCASE_CARDS.length;
 
   return (
@@ -66,6 +67,14 @@ export function LandingScreen({ onLogin, onRegister }: LandingScreenProps) {
               >
                 <UserPlus size={17} />
                 Зарегистрироваться
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost landing-cta landing-cta-guest"
+                onClick={onGuestExplore}
+              >
+                <Calculator size={17} />
+                Рассчитать без входа
               </button>
             </div>
           </div>
