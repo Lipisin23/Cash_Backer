@@ -58,7 +58,7 @@ def _evaluate_card(
             if fallback_rule is not None:
                 chosen_rule = fallback_rule
                 is_fallback = True
-                not_selected_note = f"Категория «{category.name}» не выбрана на месяц — "
+                not_selected_note = f"Категория «{category.name}» не выбрана на месяц - "
             else:
                 chosen_rule = None
                 not_selected_note = f"Категория «{category.name}» не выбрана на месяц в «Моих картах»"
@@ -111,7 +111,7 @@ def _evaluate_card(
             "monthly_limit": monthly_limit,
             "valid_until": chosen_rule.valid_to,
             "reason_code": "MIN_PURCHASE_NOT_MET",
-            "explanation": f"Минимальная сумма покупки для начисления — {min_str} ₽",
+            "explanation": f"Минимальная сумма покупки для начисления - {min_str} ₽",
         }
 
     rounded_cashback = floor_rubles(amount * chosen_rule.rate_percent / Decimal("100"))
@@ -133,10 +133,10 @@ def _evaluate_card(
 
     cash_str = format_whole_rub(final_cashback)
     if remaining_whole == Decimal("0") and rounded_cashback > Decimal("0"):
-        explanation = "Месячный лимит кэшбэка исчерпан — начислится 0 ₽"
+        explanation = "Месячный лимит кэшбэка исчерпан - начислится 0 ₽"
     elif is_capped and remaining_whole is not None:
         explanation = (
-            f"Начислится {cash_str} ₽ вместо {format_whole_rub(rounded_cashback)} ₽ — "
+            f"Начислится {cash_str} ₽ вместо {format_whole_rub(rounded_cashback)} ₽ - "
             "остаток месячного лимита"
         )
     elif monthly_limit is None:

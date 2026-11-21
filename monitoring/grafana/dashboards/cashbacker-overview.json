@@ -1,7 +1,7 @@
 {
   "id": null,
   "uid": "cashbacker-observability",
-  "title": "CashBacker — Observability & Diagnostics",
+  "title": "CashBacker - Observability & Diagnostics",
   "tags": ["cashbacker", "fastapi", "observability"],
   "timezone": "browser",
   "schemaVersion": 39,

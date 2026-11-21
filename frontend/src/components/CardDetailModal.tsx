@@ -165,7 +165,7 @@ export function CardDetailModal({
                       </td>
                       <td className="text-muted">
                         {rule.valid_to
-                          ? `${formatDateRu(rule.valid_from)} — ${formatDateRu(rule.valid_to)}`
+                          ? `${formatDateRu(rule.valid_from)} - ${formatDateRu(rule.valid_to)}`
                           : `с ${formatDateRu(rule.valid_from)}, бессрочно`}
                       </td>
                     </tr>

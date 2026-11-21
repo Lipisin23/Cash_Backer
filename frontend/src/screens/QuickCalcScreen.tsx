@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   keepPreviousData,
   useMutation,
@@ -13,11 +13,18 @@ import {
   ExternalLink,
   Search,
   Sparkles,
+  Store,
+  X,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
 import { CategoryIcon } from '../components/CategoryIcon';
+import {
+  MERCHANTS,
+  normalizeSearchText,
+  type MerchantPreset,
+} from '../data/merchants';
 import type { RecommendationItem } from '../types/api';
 import {
   formatDateRu,
@@ -32,7 +39,6 @@ interface QuickCalcScreenProps {
   myCardsCount: number;
   onOpenCard: (cardId: string) => void;
   onGoToMyCards: () => void;
-  onRequireLogin: () => void;
 }
 
 const AMOUNT_PRESETS = ['500', '2500', '5000', '10000'];
@@ -77,28 +83,43 @@ export function QuickCalcScreen({
   myCardsCount,
   onOpenCard,
   onGoToMyCards,
-  onRequireLogin,
 }: QuickCalcScreenProps) {
   const queryClient = useQueryClient();
   const [selectedCategory, setSelectedCategory] = useState<string>('SUPERMARKETS');
-  const [categorySearch, setCategorySearch] = useState<string>('');
+  const [merchantSearch, setMerchantSearch] = useState<string>('');
+  const [merchantDropdownOpen, setMerchantDropdownOpen] = useState<boolean>(false);
+  const [activeMerchantIdx, setActiveMerchantIdx] = useState<number>(0);
+  const [selectedMerchant, setSelectedMerchant] = useState<MerchantPreset | null>(null);
+  const merchantSearchRef = useRef<HTMLDivElement>(null);
   const [amountInput, setAmountInput] = useState<string>('');
-  const [scopeOverride, setScopeOverride] = useState<'my_cards' | 'all' | null>(null);
   const [showAllResults, setShowAllResults] = useState<boolean>(false);
   const [paidFeedback, setPaidFeedback] = useState<string | null>(null);
 
-  const effectiveScope: 'my_cards' | 'all' = !isAuthenticated
-    ? 'all'
-    : scopeOverride ?? (myCardsCount > 0 ? 'my_cards' : 'all');
+  useEffect(() => {
+    if (!merchantDropdownOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        merchantSearchRef.current &&
+        !merchantSearchRef.current.contains(event.target as Node)
+      ) {
+        setMerchantDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMerchantDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [merchantDropdownOpen]);
 
-  const handleSelectScope = (nextScope: 'my_cards' | 'all') => {
-    if (nextScope === 'my_cards' && !isAuthenticated) {
-      onRequireLogin();
-      return;
-    }
-    setScopeOverride(nextScope);
-    setShowAllResults(false);
-  };
+  const effectiveScope: 'my_cards' | 'all' =
+    !isAuthenticated || myCardsCount === 0 ? 'all' : 'my_cards';
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
@@ -148,14 +169,44 @@ export function QuickCalcScreen({
     },
   });
 
-  const filteredCategories = useMemo(() => {
-    const q = categorySearch.trim().toLowerCase();
-    if (!q) return categories;
-    return categories.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
-    );
-  }, [categories, categorySearch]);
+  const categoryByCode = useMemo(() => {
+    return new Map(categories.map((c) => [c.code, c]));
+  }, [categories]);
+
+  const matchingMerchants = useMemo(() => {
+    const q = normalizeSearchText(merchantSearch);
+    if (!q) {
+      return MERCHANTS.slice(0, 8);
+    }
+    const startsWith: MerchantPreset[] = [];
+    const contains: MerchantPreset[] = [];
+    for (const merchant of MERCHANTS) {
+      const nameNorm = normalizeSearchText(merchant.name);
+      const catNameNorm = normalizeSearchText(
+        categoryByCode.get(merchant.categoryCode)?.name ?? ''
+      );
+      const aliases = (merchant.aliases ?? []).map(normalizeSearchText);
+
+      if (nameNorm.startsWith(q) || aliases.some((a) => a.startsWith(q))) {
+        startsWith.push(merchant);
+      } else if (
+        nameNorm.includes(q) ||
+        catNameNorm.includes(q) ||
+        aliases.some((a) => a.includes(q))
+      ) {
+        contains.push(merchant);
+      }
+    }
+    return [...startsWith, ...contains].slice(0, 8);
+  }, [merchantSearch, categoryByCode]);
+
+  const handleSelectMerchant = (merchant: MerchantPreset) => {
+    setSelectedCategory(merchant.categoryCode);
+    setSelectedMerchant(merchant);
+    setMerchantSearch(merchant.name);
+    setMerchantDropdownOpen(false);
+    setActiveMerchantIdx(0);
+  };
 
   const otherResults = useMemo(() => {
     if (!recommendation) return [];
@@ -276,62 +327,182 @@ export function QuickCalcScreen({
 
   return (
     <div className="screen-stack">
-      {/* Экран 1: Быстрый расчёт «у кассы за 3–5 секунд» */}
+      {/* Экран 1: Быстрый расчёт «у кассы за 3-5 секунд» */}
       <section className="panel calc-panel">
         <div className="panel-head">
           <div>
             <h1 className="section-title">Какую карту достать на кассе?</h1>
             <p className="section-subtitle">
               {effectiveScope === 'my_cards'
-                ? 'Выберите категорию и сумму — подскажем, какой из ваших карт выгоднее оплатить.'
-                : 'Сравниваем все 12 карт каталога по категории и сумме покупки.'}
+                ? 'Выберите магазин, категорию и сумму - подскажем, какой из ваших карт выгоднее оплатить.'
+                : 'Выберите магазин, категорию и сумму - подскажем лучшие карты из каталога.'}
             </p>
-          </div>
-          <div className="scope-switch" role="group" aria-label="Режим расчёта">
-            <button
-              type="button"
-              className={`scope-tab ${effectiveScope === 'my_cards' ? 'active' : ''}`}
-              onClick={() => handleSelectScope('my_cards')}
-            >
-              Мои карты{isAuthenticated ? ` (${myCardsCount})` : ''}
-            </button>
-            <button
-              type="button"
-              className={`scope-tab ${effectiveScope === 'all' ? 'active' : ''}`}
-              onClick={() => handleSelectScope('all')}
-            >
-              Все карты каталога
-            </button>
           </div>
         </div>
 
         <div className="calc-grid">
           <div className="calc-block">
             <div className="block-label-row">
-              <label className="field-label" htmlFor="category-search">
-                1. Категория покупки
+              <label className="field-label" htmlFor="merchant-search">
+                1. Категория или магазин
               </label>
-              <div className="search-inline">
-                <Search size={14} />
-                <input
-                  id="category-search"
-                  type="text"
-                  placeholder="Поиск категории..."
-                  value={categorySearch}
-                  onChange={(e) => setCategorySearch(e.target.value)}
-                />
+              <div className="merchant-search-wrap" ref={merchantSearchRef}>
+                <div className="search-inline merchant-search-box">
+                  <Search size={14} />
+                  <input
+                    id="merchant-search"
+                    type="text"
+                    placeholder="Магазин, АЗС, кафе..."
+                    value={merchantSearch}
+                    autoComplete="off"
+                    aria-expanded={merchantDropdownOpen}
+                    aria-controls="merchant-search-listbox"
+                    onFocus={() => {
+                      setMerchantDropdownOpen(true);
+                      setActiveMerchantIdx(0);
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMerchantSearch(val);
+                      if (selectedMerchant && val !== selectedMerchant.name) {
+                        setSelectedMerchant(null);
+                      }
+                      setMerchantDropdownOpen(true);
+                      setActiveMerchantIdx(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (!merchantDropdownOpen && e.key === 'ArrowDown') {
+                        setMerchantDropdownOpen(true);
+                        return;
+                      }
+                      if (!merchantDropdownOpen || matchingMerchants.length === 0) {
+                        return;
+                      }
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setActiveMerchantIdx((i) =>
+                          Math.min(i + 1, matchingMerchants.length - 1)
+                        );
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setActiveMerchantIdx((i) => Math.max(i - 1, 0));
+                      } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const target =
+                          matchingMerchants[activeMerchantIdx] ?? matchingMerchants[0];
+                        if (target) {
+                          handleSelectMerchant(target);
+                        }
+                      } else if (e.key === 'Escape') {
+                        setMerchantDropdownOpen(false);
+                      }
+                    }}
+                  />
+                  {merchantSearch && (
+                    <button
+                      type="button"
+                      className="search-clear-btn"
+                      aria-label="Очистить поиск"
+                      onClick={() => {
+                        setMerchantSearch('');
+                        setSelectedMerchant(null);
+                        setMerchantDropdownOpen(true);
+                        setActiveMerchantIdx(0);
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+
+                {merchantDropdownOpen && (
+                  <div
+                    id="merchant-search-listbox"
+                    className="merchant-dropdown"
+                    role="listbox"
+                  >
+                    {matchingMerchants.length > 0 ? (
+                      matchingMerchants.map((merchant, idx) => {
+                        const cat = categoryByCode.get(merchant.categoryCode);
+                        return (
+                          <button
+                            key={merchant.id}
+                            type="button"
+                            role="option"
+                            aria-selected={idx === activeMerchantIdx}
+                            className={`merchant-option ${
+                              idx === activeMerchantIdx ? 'is-active' : ''
+                            }`}
+                            onMouseEnter={() => setActiveMerchantIdx(idx)}
+                            onClick={() => handleSelectMerchant(merchant)}
+                          >
+                            <span className="merchant-option-main">
+                              <span className="merchant-option-icon">
+                                <CategoryIcon
+                                  icon={cat?.icon ?? 'sparkles'}
+                                  size={15}
+                                />
+                              </span>
+                              <span className="merchant-option-name">
+                                {merchant.name}
+                              </span>
+                            </span>
+                            <span className="merchant-option-cat">
+                              {cat?.name ?? merchant.categoryCode}
+                            </span>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <div className="merchant-empty">
+                        Магазин не найден - выберите категорию ниже
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
+            {selectedMerchant && (
+              <div className="selected-merchant-pill">
+                <Store size={13} />
+                <span>
+                  <strong>{selectedMerchant.name}</strong> →{' '}
+                  {categoryByCode.get(selectedMerchant.categoryCode)?.name ??
+                    selectedMerchant.categoryCode}
+                </span>
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  aria-label="Сбросить магазин"
+                  onClick={() => {
+                    setSelectedMerchant(null);
+                    setMerchantSearch('');
+                  }}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
+
             <div className="category-grid">
-              {filteredCategories.map((cat) => {
+              {categories.map((cat) => {
                 const isSelected = cat.code === selectedCategory;
                 return (
                   <button
                     key={cat.id}
                     type="button"
                     className={`category-tile ${isSelected ? 'selected' : ''}`}
-                    onClick={() => setSelectedCategory(cat.code)}
+                    onClick={() => {
+                      setSelectedCategory(cat.code);
+                      if (
+                        selectedMerchant &&
+                        selectedMerchant.categoryCode !== cat.code
+                      ) {
+                        setSelectedMerchant(null);
+                        setMerchantSearch('');
+                      }
+                    }}
                   >
                     <span className="cat-icon">
                       <CategoryIcon icon={cat.icon} size={18} />
@@ -340,9 +511,6 @@ export function QuickCalcScreen({
                   </button>
                 );
               })}
-              {filteredCategories.length === 0 && (
-                <div className="empty-inline">Категория не найдена</div>
-              )}
             </div>
           </div>
 
@@ -444,29 +612,15 @@ export function QuickCalcScreen({
           recommendation &&
           recommendation.top_3.length === 0 && (
             <div className="state-box">
-              {effectiveScope === 'my_cards' ? (
-                <>
-                  В разделе «Мои карты» пока пусто.{' '}
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={onGoToMyCards}
-                  >
-                    Добавьте свои карты
-                  </button>{' '}
-                  или{' '}
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => handleSelectScope('all')}
-                  >
-                    посмотрите расчёт по всему каталогу
-                  </button>
-                  .
-                </>
-              ) : (
-                'По выбранной категории и сумме подходящих карт не найдено.'
-              )}
+              В разделе «Мои карты» пока пусто.{' '}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={onGoToMyCards}
+              >
+                Добавьте свои карты
+              </button>
+              , чтобы увидеть расчёт кэшбэка по ним.
             </div>
           )}
 
@@ -515,7 +669,7 @@ export function QuickCalcScreen({
                     <span className="upsell-bank">
                       ({recommendation.better_catalog_offer.bank_name})
                     </span>{' '}
-                    —{' '}
+                    -{' '}
                     {recommendation.top_3.length > 0 ? (
                       <>
                         вернёт на{' '}

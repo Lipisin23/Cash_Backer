@@ -96,9 +96,9 @@ docker compose up -d --build
 
 ## Основные API endpoints
 
-- `GET /health` — проверка готовности сервиса и соединения с БД (`SELECT 1`);
-- `GET /api/v1/categories`, `GET /api/v1/cards`, `GET /api/v1/cards/{card_id}` — справочники и условия карт;
-- `POST /api/v1/recommendations` — расчёт и ранжирование карт (`Decimal`, `FLOOR_RUB`, `ALL_PURCHASES` fallback, режимы `my_cards` и `all`, `better_catalog_offer`);
-- `GET/POST/PATCH/DELETE /api/v1/my-cards` — кошелёк пользователя, выбранные категории и использованный лимит;
-- `GET/POST /api/v1/stats` — учёт покупок и статистика начисленного кэшбэка за месяц;
-- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `DELETE /api/v1/auth/me` — аккаунты с `Argon2` (`pwdlib`) и `HttpOnly` cookie-сессией.
+- `GET /health` - проверка готовности сервиса и соединения с БД (`SELECT 1`);
+- `GET /api/v1/categories`, `GET /api/v1/cards`, `GET /api/v1/cards/{card_id}` - справочники и условия карт;
+- `POST /api/v1/recommendations` - расчёт и ранжирование карт (`Decimal`, `FLOOR_RUB`, `ALL_PURCHASES` fallback, режимы `my_cards` и `all`, `better_catalog_offer`);
+- `GET/POST/PATCH/DELETE /api/v1/my-cards` - кошелёк пользователя, выбранные категории и использованный лимит;
+- `GET/POST /api/v1/stats` - учёт покупок и статистика начисленного кэшбэка за месяц;
+- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `DELETE /api/v1/auth/me` - аккаунты с `Argon2` (`pwdlib`) и `HttpOnly` cookie-сессией.

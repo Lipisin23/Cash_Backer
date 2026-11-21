@@ -101,7 +101,7 @@ export function CustomSelect({
               )}
               <span className="custom-select-text">
                 {selectedOption.subtitle
-                  ? `${selectedOption.subtitle} — ${selectedOption.label}`
+                  ? `${selectedOption.subtitle} - ${selectedOption.label}`
                   : selectedOption.label}
               </span>
             </>
