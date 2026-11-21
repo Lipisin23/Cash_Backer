@@ -2309,6 +2309,37 @@ code {
   color: #991b1b;
 }
 
+.state-dismissible {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.app-error-banner {
+  margin-bottom: 16px;
+}
+
+.state-close-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.state-close-btn:hover {
+  opacity: 1;
+  background: rgba(153, 27, 27, 0.08);
+}
+
 .empty-inline {
   grid-column: 1 / -1;
   font-size: 13px;

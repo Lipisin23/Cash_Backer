@@ -37,7 +37,7 @@ def _find_user_by_token(db: Session, raw_token: str) -> User | None:
 
 def current_user(
     db: Session = Depends(get_db),
-    session_token: str | None = Cookie(default=None),
+    session_token: str | None = Cookie(default=None, include_in_schema=False),
 ) -> User | None:
     if not session_token:
         return None

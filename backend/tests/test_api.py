@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from pathlib import Path
 
@@ -41,7 +42,8 @@ def test_full_frontend_backend_contract(tmp_path: Path):
     client, SessionLocal = _setup_test_client(tmp_path)
     try:
         assert client.get("/health").status_code == 200
-        assert client.get("/docs").status_code == 404
+        assert client.get("/docs").status_code == 200
+        assert client.get("/openapi.json").status_code == 200
 
         cats = client.get("/api/v1/categories")
         assert cats.status_code == 200
@@ -232,6 +234,57 @@ def test_full_frontend_backend_contract(tmp_path: Path):
             json={"password": "StrongPass123!"},
         ).status_code == 204
         assert client.get("/api/v1/auth/me").status_code == 401
+    finally:
+        rate_limiter.clear()
+        app.dependency_overrides.clear()
+
+
+def test_swagger_ui_and_openapi_contract(tmp_path: Path):
+    client, _ = _setup_test_client(tmp_path)
+    try:
+        docs_res = client.get("/docs")
+        assert docs_res.status_code == 200
+        assert "SwaggerUIBundle" in docs_res.text
+
+        redoc_res = client.get("/redoc")
+        assert redoc_res.status_code == 200
+        assert "redoc" in redoc_res.text.lower()
+
+        spec_res = client.get("/openapi.json")
+        assert spec_res.status_code == 200
+        spec = spec_res.json()
+
+        assert spec["info"]["title"] == "CashBacker («Советник») API"
+        assert "CookieAuth" in spec["components"]["securitySchemes"]
+        assert spec["components"]["securitySchemes"]["CookieAuth"]["in"] == "cookie"
+        assert spec["components"]["securitySchemes"]["CookieAuth"]["name"] == "session_token"
+
+        expected_paths = {
+            "/health",
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/logout",
+            "/api/v1/auth/me",
+            "/api/v1/categories",
+            "/api/v1/cards",
+            "/api/v1/cards/{card_id}",
+            "/api/v1/recommendations",
+            "/api/v1/my-cards",
+            "/api/v1/my-cards/{item_id}",
+            "/api/v1/my-cards/{user_card_id}",
+            "/api/v1/my-cards/{user_card_id}/limit",
+            "/api/v1/stats",
+        }
+        assert expected_paths.issubset(spec["paths"].keys())
+        assert spec["paths"]["/api/v1/my-cards"]["get"]["security"] == [{"CookieAuth": []}]
+        assert spec["paths"]["/api/v1/recommendations"]["post"]["security"] == [
+            {"CookieAuth": []},
+            {},
+        ]
+
+        exported_json = Path(__file__).resolve().parents[2] / "docs" / "openapi.json"
+        assert exported_json.exists()
+        assert json.loads(exported_json.read_text(encoding="utf-8")) == spec
     finally:
         rate_limiter.clear()
         app.dependency_overrides.clear()

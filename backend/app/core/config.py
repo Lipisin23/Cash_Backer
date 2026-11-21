@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     app_cors_origins: str = "http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173"
     session_cookie_secure: bool = True
     session_ttl_days: int = 30
-    enable_docs: bool = False
+    enable_docs: bool = True
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

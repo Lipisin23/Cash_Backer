@@ -9,6 +9,7 @@ from app.core.observability import RECOMMENDATION_AMOUNT_RUB, RECOMMENDATIONS_TO
 from app.models import User, utc_now
 from app.schemas import (
     BetterCatalogOfferOut,
+    ErrorOut,
     RecommendationItem,
     RecommendationOut,
     RecommendationQueryOut,
@@ -21,7 +22,21 @@ router = APIRouter()
 logger = logging.getLogger("cashbacker.recommendations")
 
 
-@router.post("/recommendations", response_model=RecommendationOut)
+@router.post(
+    "/recommendations",
+    response_model=RecommendationOut,
+    summary="Расчёт и подбор лучших карт",
+    description=(
+        "Рассчитывает кэшбэк для заданной категории и суммы покупки (округление `FLOOR_RUB`, "
+        "учёт минимального чека, выбранных категорий и остатка месячного лимита). "
+        "В режиме `scope='my_cards'` требует активную cookie-сессию и дополнительно возвращает "
+        "`better_catalog_offer`, если в каталоге есть более выгодная карта."
+    ),
+    responses={
+        401: {"model": ErrorOut, "description": "Для режима scope='my_cards' требуется авторизация"},
+        404: {"model": ErrorOut, "description": "Указанная категория не найдена"},
+    },
+)
 def recommendations(
     payload: RecommendationRequest,
     db: Session = Depends(get_db),
@@ -29,7 +44,7 @@ def recommendations(
 ):
     if payload.scope == "my_cards" and not user:
         RECOMMENDATIONS_TOTAL.labels(
-            category=payload.category_code, scope=payload.scope, status="unauthorized"
+            category="UNKNOWN", scope=payload.scope, status="unauthorized"
         ).inc()
         raise HTTPException(401, "session required for my_cards")
     try:
@@ -42,17 +57,18 @@ def recommendations(
         )
     except ValueError as exc:
         RECOMMENDATIONS_TOTAL.labels(
-            category=payload.category_code, scope=payload.scope, status="not_found"
+            category="UNKNOWN", scope=payload.scope, status="not_found"
         ).inc()
         raise HTTPException(404, str(exc)) from exc
 
+    normalized_category = payload.category_code.upper()
     RECOMMENDATIONS_TOTAL.labels(
-        category=payload.category_code, scope=payload.scope, status="ok"
+        category=normalized_category, scope=payload.scope, status="ok"
     ).inc()
     RECOMMENDATION_AMOUNT_RUB.observe(float(payload.amount_rub))
     logger.info(
         "recommendation_calculated",
-        extra={"category": payload.category_code, "scope": payload.scope},
+        extra={"category": normalized_category, "scope": payload.scope},
     )
 
     items = [

@@ -19,7 +19,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models import User, UserSession, utc_now
-from app.schemas import AccountOut, DeleteAccountRequest, LoginRequest, RegisterRequest
+from app.schemas import AccountOut, DeleteAccountRequest, ErrorOut, LoginRequest, RegisterRequest
 
 router = APIRouter()
 
@@ -38,7 +38,21 @@ def _create_user_session(db: Session, user: User) -> str:
     return raw_token
 
 
-@router.post("/auth/register", response_model=AccountOut, status_code=201)
+@router.post(
+    "/auth/register",
+    response_model=AccountOut,
+    status_code=201,
+    summary="Регистрация аккаунта",
+    description=(
+        "Создаёт новый аккаунт пользователя с хэшированием пароля (Argon2), "
+        "открывает сессию и устанавливает `HttpOnly` cookie `session_token`."
+    ),
+    responses={
+        409: {"model": ErrorOut, "description": "Email уже зарегистрирован или сессия уже авторизована"},
+        422: {"model": ErrorOut, "description": "Невалидный email или слабый пароль"},
+        429: {"model": ErrorOut, "description": "Превышен лимит попыток регистрации"},
+    },
+)
 def register(
     payload: RegisterRequest,
     request: Request,
@@ -83,7 +97,20 @@ def register(
     return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at)
 
 
-@router.post("/auth/login", response_model=AccountOut)
+@router.post(
+    "/auth/login",
+    response_model=AccountOut,
+    summary="Вход в аккаунт",
+    description=(
+        "Проверяет email и пароль, создаёт новую серверную сессию и устанавливает "
+        "`HttpOnly` cookie `session_token`. После 5 неудачных попыток с одного IP+email "
+        "активируется временная блокировка на 5 минут."
+    ),
+    responses={
+        401: {"model": ErrorOut, "description": "Неверный email или пароль"},
+        429: {"model": ErrorOut, "description": "Превышен лимит запросов или аккаунт временно заблокирован"},
+    },
+)
 def login(
     payload: LoginRequest,
     request: Request,
@@ -110,12 +137,20 @@ def login(
     return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at)
 
 
-@router.post("/auth/logout", status_code=204)
+@router.post(
+    "/auth/logout",
+    status_code=204,
+    summary="Выход из аккаунта",
+    description="Отзывает текущую серверную сессию в БД и удаляет cookie `session_token`.",
+    responses={
+        401: {"model": ErrorOut, "description": "Требуется активная сессия"},
+    },
+)
 def logout(
     response: Response,
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
-    session_token: str | None = Cookie(default=None),
+    session_token: str | None = Cookie(default=None, include_in_schema=False),
 ):
     if session_token:
         db.execute(
@@ -129,14 +164,31 @@ def logout(
     AUTH_EVENTS_TOTAL.labels(action="logout", outcome="success").inc()
 
 
-@router.get("/auth/me", response_model=AccountOut)
+@router.get(
+    "/auth/me",
+    response_model=AccountOut,
+    summary="Текущий пользователь",
+    description="Возвращает данные авторизованного пользователя по активной cookie-сессии.",
+    responses={
+        401: {"model": ErrorOut, "description": "Сессия отсутствует или истекла"},
+    },
+)
 def me(user: User = Depends(require_user)):
     if not user.email:
         raise HTTPException(status_code=401, detail="account required")
     return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at)
 
 
-@router.delete("/auth/me", status_code=204)
+@router.delete(
+    "/auth/me",
+    status_code=204,
+    summary="Удаление аккаунта",
+    description="Безвозвратно удаляет аккаунт пользователя, его карты, лимиты, статистику и сессии после подтверждения пароля.",
+    responses={
+        401: {"model": ErrorOut, "description": "Неверный пароль или отсутствует активная сессия"},
+        429: {"model": ErrorOut, "description": "Превышено количество неудачных попыток подтверждения пароля"},
+    },
+)
 def delete_account(
     payload: DeleteAccountRequest,
     request: Request,

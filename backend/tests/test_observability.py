@@ -85,6 +85,19 @@ def test_request_id_propagation_and_prometheus_metrics(tmp_path: Path):
         )
         assert rec.status_code == 200
 
+        # Invalid category and unauthorized requests must not leak raw input into Prometheus labels.
+        bad_cat = client.post(
+            "/api/v1/recommendations",
+            json={"category_code": "ARBITRARY_USER_INPUT_404", "amount_rub": 1000, "scope": "all"},
+        )
+        assert bad_cat.status_code == 404
+
+        unauth = client.post(
+            "/api/v1/recommendations",
+            json={"category_code": "ARBITRARY_USER_INPUT_401", "amount_rub": 1000, "scope": "my_cards"},
+        )
+        assert unauth.status_code == 401
+
         metrics_res = client.get("/metrics")
         assert metrics_res.status_code == 200
         text = metrics_res.text
@@ -92,6 +105,10 @@ def test_request_id_propagation_and_prometheus_metrics(tmp_path: Path):
         assert "http_request_duration_seconds_bucket" in text
         assert "cashbacker_db_up" in text
         assert 'cashbacker_recommendations_total{category="SUPERMARKETS",scope="all",status="ok"}' in text
+        assert 'cashbacker_recommendations_total{category="UNKNOWN",scope="all",status="not_found"}' in text
+        assert 'cashbacker_recommendations_total{category="UNKNOWN",scope="my_cards",status="unauthorized"}' in text
+        assert "ARBITRARY_USER_INPUT_404" not in text
+        assert "ARBITRARY_USER_INPUT_401" not in text
     finally:
         app.dependency_overrides.clear()
 

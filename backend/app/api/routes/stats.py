@@ -8,19 +8,42 @@ from sqlalchemy.orm import Session, joinedload
 from app.api.deps import require_user
 from app.core.db import get_db
 from app.models import Card, CashbackRule, Category, PurchaseStat, User, UserCard, UserMonthlyLimit
-from app.schemas import MonthlyStatsOut, PurchaseStatCreate
+from app.schemas import ErrorOut, MonthlyStatsOut, PurchaseStatCreate
 from app.services.calculation import _evaluate_card
 from app.services.serializers import build_monthly_stats, resolve_card
 
 router = APIRouter()
 
 
-@router.get("/stats", response_model=MonthlyStatsOut)
+@router.get(
+    "/stats",
+    response_model=MonthlyStatsOut,
+    summary="Статистика кэшбэка за текущий месяц",
+    description="Возвращает суммарные траты, начисленный кэшбэк и историю последних покупок пользователя за текущий месяц (`YYYY-MM`).",
+    responses={
+        401: {"model": ErrorOut, "description": "Требуется авторизация"},
+    },
+)
 def get_stats(db: Session = Depends(get_db), user: User = Depends(require_user)):
     return build_monthly_stats(db, user)
 
 
-@router.post("/stats", response_model=MonthlyStatsOut, status_code=201)
+@router.post(
+    "/stats",
+    response_model=MonthlyStatsOut,
+    status_code=201,
+    summary="Зафиксировать покупку",
+    description=(
+        "Сохраняет покупку в историю текущего месяца и увеличивает использованный месячный лимит "
+        "кэшбэка по карте (если карта добавлена в кошелёк). Размер кэшбэка всегда вычисляется сервером "
+        "по актуальным правилам карты."
+    ),
+    responses={
+        401: {"model": ErrorOut, "description": "Требуется авторизация"},
+        404: {"model": ErrorOut, "description": "Карта не найдена"},
+        422: {"model": ErrorOut, "description": "Некорректный код категории или сумма покупки"},
+    },
+)
 def record_purchase(
     payload: PurchaseStatCreate,
     db: Session = Depends(get_db),
