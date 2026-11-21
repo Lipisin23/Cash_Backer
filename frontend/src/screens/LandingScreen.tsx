@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Calculator, CreditCard, LogIn, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
 import { CardCover } from '../components/CardCover';
 
@@ -6,7 +7,22 @@ interface LandingScreenProps {
   onRegister: () => void;
 }
 
+const SHOWCASE_CARDS = [
+  { slug: 'sberkarta', bankSlug: 'sber', cardName: 'СберКарта', bankName: 'Сбербанк' },
+  { slug: 'tbank-black', bankSlug: 't-bank', cardName: 'Black', bankName: 'Т-Банк' },
+  { slug: 'apelsinovaya-x5', bankSlug: 'alfa', cardName: 'Апельсиновая карта', bankName: 'Альфа-Банк' },
+  { slug: 'ozon-karta', bankSlug: 'ozon', cardName: 'Ozon Карта', bankName: 'Ozon Банк' },
+  { slug: 'yandex-pay', bankSlug: 'yandex', cardName: 'Пэй', bankName: 'Яндекс Банк' },
+  { slug: 'alfa-karta', bankSlug: 'alfa', cardName: 'Альфа-Карта', bankName: 'Альфа-Банк' },
+  { slug: 'wb-bank-card', bankSlug: 'wb', cardName: 'WB Карта', bankName: 'Wildberries Банк' },
+  { slug: 'vtb-karta', bankSlug: 'vtb', cardName: 'Карта для жизни', bankName: 'ВТБ' },
+  { slug: 'raiffeisen-cashback', bankSlug: 'raiffeisen', cardName: 'Кэшбэк-карта', bankName: 'Райффайзенбанк' },
+  { slug: 'mts-dengi', bankSlug: 'mts', cardName: 'МТС Деньги', bankName: 'МТС Банк' },
+] as const;
+
 export function LandingScreen({ onLogin, onRegister }: LandingScreenProps) {
+  const angleStep = 360 / SHOWCASE_CARDS.length;
+
   return (
     <div className="landing-shell">
       <div className="landing-ambient" aria-hidden="true" />
@@ -65,34 +81,27 @@ export function LandingScreen({ onLogin, onRegister }: LandingScreenProps) {
 
           <div className="landing-visual" aria-hidden="true">
             <div className="landing-showcase">
-              <div className="landing-cards-stack">
-                <div className="landing-card-item landing-card-1">
-                  <CardCover slug="sberkarta" bankSlug="sber" cardName="СберКарта" bankName="Сбербанк" size="lg" />
-                </div>
-                <div className="landing-card-item landing-card-2">
-                  <CardCover slug="tbank-black" bankSlug="tbank" cardName="Black" bankName="Т-Банк" size="lg" />
-                </div>
-                <div className="landing-card-item landing-card-3">
-                  <CardCover slug="ozon-karta" bankSlug="ozon" cardName="Ozon Карта" bankName="Ozon Банк" size="lg" />
-                </div>
-                <div className="landing-card-item landing-card-4">
-                  <CardCover
-                    slug="apelsinovaya-x5"
-                    bankSlug="alfa"
-                    cardName="Апельсиновая карта"
-                    bankName="Альфа-Банк"
-                    size="lg"
-                  />
-                </div>
+              <div className="landing-wheel-halo" />
+              <div className="landing-wheel">
+                {SHOWCASE_CARDS.map((card, index) => (
+                  <div
+                    key={card.slug}
+                    className="landing-wheel-slot"
+                    style={{ '--slot-angle': `${index * angleStep}deg` } as CSSProperties}
+                  >
+                    <div className="landing-wheel-card">
+                      <CardCover
+                        slug={card.slug}
+                        bankSlug={card.bankSlug}
+                        cardName={card.cardName}
+                        bankName={card.bankName}
+                        size="md"
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-
-              <div className="landing-float-pill">
-                <span className="landing-float-dot" />
-                <div>
-                  <div className="landing-float-label">Рекомендация на кассе</div>
-                  <div className="landing-float-value">+750 ₽ кэшбэка</div>
-                </div>
-              </div>
+              <div className="landing-wheel-center">₽</div>
             </div>
           </div>
         </section>
