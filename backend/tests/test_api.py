@@ -65,7 +65,8 @@ def test_full_frontend_backend_contract(tmp_path: Path):
         assert detail.status_code == 200
         assert len(detail.json()["rules"]) >= 4
 
-        # Client-supplied x-session-token MUST NOT create or authenticate sessions
+        # Unused anonymous session endpoint must be removed, and client-supplied tokens rejected
+        assert client.post("/api/v1/session").status_code == 404
         assert client.get("/api/v1/my-cards", headers={"x-session-token": "forged_client_token"}).status_code == 401
         assert client.get("/api/v1/my-cards").status_code == 401
 

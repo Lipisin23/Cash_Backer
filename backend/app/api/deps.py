@@ -41,7 +41,10 @@ def current_user(
 ) -> User | None:
     if not session_token:
         return None
-    return _find_user_by_token(db, session_token)
+    user = _find_user_by_token(db, session_token)
+    if user is None or not user.email:
+        return None
+    return user
 
 
 def require_user(user: User | None = Depends(current_user)) -> User:

@@ -150,17 +150,3 @@ def delete_account(
     db.delete(user)
     db.commit()
     response.delete_cookie("session_token", path="/")
-
-
-@router.post("/session")
-def create_session(request: Request, response: Response, db: Session = Depends(get_db)):
-    ip = get_client_ip(request)
-    rate_limiter.check_rate_limit(f"session:ip:{ip}", limit=20, window_seconds=60)
-
-    user = User(session_token=hash_session_token(new_session_token()))
-    db.add(user)
-    db.flush()
-    raw_token = _create_user_session(db, user)
-    db.commit()
-    set_session_cookie(response, raw_token)
-    return {"status": "ok"}
