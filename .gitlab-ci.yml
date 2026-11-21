@@ -29,7 +29,7 @@ deploy:vm1:
     - ssh "$VM_USER@$VM_HOST" "mkdir -p /opt/cashbacker"
     - tar --exclude='.git' --exclude='.venv' --exclude='node_modules' --exclude='__pycache__' -czf - . | ssh "$VM_USER@$VM_HOST" "tar -xzf - -C /opt/cashbacker"
     - |
-      ssh "$VM_USER@$VM_HOST" "
+      ssh -T "$VM_USER@$VM_HOST" 'bash -s' << 'ENDSSH'
         set -e
         cd /opt/cashbacker
         if [ ! -f .env ]; then
@@ -43,4 +43,4 @@ deploy:vm1:
         fi
         $DOCKER_CMD compose up -d --build --remove-orphans
         $DOCKER_CMD image prune -f
-      "
+      ENDSSH
