@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { BankLogo } from './BankLogo';
 import { CardCover } from './CardCover';
 import { formatDateRu, formatPercent, formatRub, sanitizeHttpUrl } from '../utils/format';
 
@@ -70,9 +71,11 @@ export function CardDetailModal({
                 />
                 <div>
                   <div className="bank-pill">
-                    <span
-                      className="bank-dot"
-                      style={{ backgroundColor: card.bank.accent_color }}
+                    <BankLogo
+                      bankSlug={card.bank.slug}
+                      bankName={card.bank.name}
+                      accentColor={card.bank.accent_color}
+                      size={18}
                     />
                     {card.bank.name}
                   </div>

@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
 import { CategoryIcon } from '../components/CategoryIcon';
 import type { RecommendationItem } from '../types/api';
@@ -146,9 +147,11 @@ export function QuickCalcScreen({
       <div className="rec-card-identity">
         <div className="rec-card-identity-text">
           <div className="bank-pill">
-            <span
-              className="bank-dot"
-              style={{ backgroundColor: item.bank_accent }}
+            <BankLogo
+              bankSlug={item.bank_slug}
+              bankName={item.bank_name}
+              accentColor={item.bank_accent}
+              size={18}
             />
             {item.bank_name}
           </div>

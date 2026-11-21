@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { BankLogo } from './BankLogo';
 import { CardCover } from './CardCover';
 
 export interface CustomSelectOption {
   value: string;
   label: string;
   subtitle?: string;
+  bankSlug?: string;
   dotColor?: string;
   icon?: ReactNode;
   cardCover?: {
@@ -86,10 +88,12 @@ export function CustomSelect({
         <span className="custom-select-value">
           {selectedOption ? (
             <>
-              {selectedOption.dotColor && (
-                <span
-                  className="bank-dot"
-                  style={{ backgroundColor: selectedOption.dotColor }}
+              {(selectedOption.bankSlug || selectedOption.dotColor) && (
+                <BankLogo
+                  bankSlug={selectedOption.bankSlug}
+                  bankName={selectedOption.subtitle ?? selectedOption.label}
+                  accentColor={selectedOption.dotColor}
+                  size={17}
                 />
               )}
               {selectedOption.icon && (
@@ -138,10 +142,12 @@ export function CustomSelect({
                       />
                     </span>
                   )}
-                  {!opt.cardCover && opt.dotColor && (
-                    <span
-                      className="bank-dot"
-                      style={{ backgroundColor: opt.dotColor }}
+                  {!opt.cardCover && (opt.bankSlug || opt.dotColor) && (
+                    <BankLogo
+                      bankSlug={opt.bankSlug}
+                      bankName={opt.subtitle ?? opt.label}
+                      accentColor={opt.dotColor}
+                      size={18}
                     />
                   )}
                   {!opt.cardCover && opt.icon && (
@@ -151,10 +157,12 @@ export function CustomSelect({
                     <span className="custom-select-option-title">{opt.label}</span>
                     {opt.subtitle && (
                       <span className="custom-select-option-sub">
-                        {opt.dotColor && (
-                          <span
-                            className="bank-dot"
-                            style={{ backgroundColor: opt.dotColor }}
+                        {(opt.bankSlug || opt.dotColor) && (
+                          <BankLogo
+                            bankSlug={opt.bankSlug}
+                            bankName={opt.subtitle}
+                            accentColor={opt.dotColor}
+                            size={14}
                           />
                         )}
                         {opt.subtitle}

@@ -8,6 +8,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
 import { CustomSelect } from '../components/CustomSelect';
 import type { UserCard } from '../types/api';
@@ -151,6 +152,7 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                   value: c.id,
                   label: c.name,
                   subtitle: c.bank.name,
+                  bankSlug: c.bank.slug,
                   dotColor: c.bank.accent_color,
                   cardCover: {
                     slug: c.slug,
@@ -247,9 +249,11 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                           />
                           <div>
                             <div className="bank-pill">
-                              <span
-                                className="bank-dot"
-                                style={{ backgroundColor: uc.card.bank.accent_color }}
+                              <BankLogo
+                                bankSlug={uc.card.bank.slug}
+                                bankName={uc.card.bank.name}
+                                accentColor={uc.card.bank.accent_color}
+                                size={18}
                               />
                               {uc.card.bank.name}
                             </div>

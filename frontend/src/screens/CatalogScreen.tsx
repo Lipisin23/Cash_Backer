@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, CreditCard, Layers, Landmark, Plus, Search } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { CustomSelect } from '../components/CustomSelect';
@@ -116,6 +117,7 @@ export function CatalogScreen({
               ...banks.map((b) => ({
                 value: b.slug,
                 label: b.name,
+                bankSlug: b.slug,
                 dotColor: b.accentColor,
               })),
             ]}
@@ -145,9 +147,11 @@ export function CatalogScreen({
                       />
                       <div className="catalog-card-top">
                         <div className="bank-pill">
-                          <span
-                            className="bank-dot"
-                            style={{ backgroundColor: card.bank.accent_color }}
+                          <BankLogo
+                            bankSlug={card.bank.slug}
+                            bankName={card.bank.name}
+                            accentColor={card.bank.accent_color}
+                            size={18}
                           />
                           {card.bank.name}
                         </div>
