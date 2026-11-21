@@ -23,7 +23,8 @@
 ├── frontend/                 # React 18 + TypeScript + Vite + TanStack Query
 │   ├── src/
 │   │   ├── api/              # HTTP-клиент и автономный mock-режим
-│   │   ├── components/       # Модальные окна и иконки
+│   │   ├── components/       # Переиспользуемые компоненты, включая InteractivePiggyBank
+│   │   ├── data/             # Локальные справочники, включая подсказки по магазинам
 │   │   ├── screens/          # Лендинг, «Быстрый расчёт», «Мои карты», «Каталог»
 │   │   ├── types/            # Типы API
 │   │   └── utils/            # Форматирование чисел, дат и периодов
@@ -31,8 +32,8 @@
 │   └── nginx.conf            # Проксирование /api/, /health, /grafana/ + security headers
 ├── monitoring/               # Prometheus, Loki, Promtail, автодашборд Grafana
 ├── scripts/backup_db.sh      # Резервное копирование PostgreSQL (pg_dump)
-├── docker-compose.yml        # PostgreSQL + backend + frontend + Prometheus/Loki/Grafana
-└── start.bat                 # Быстрый локальный запуск на Windows
+├── doxc/                     # Архитектура, план MVP и карта пользовательских историй
+└── docker-compose.yml        # PostgreSQL + backend + frontend + Prometheus/Loki/Grafana
 ```
 
 ## Ручной запуск для разработки
@@ -48,7 +49,7 @@ cd backend
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-При локальной разработке по HTTP задайте `SESSION_COOKIE_SECURE=false` и `ENABLE_DOCS=true` (в `start.bat` это выставляется автоматически, после чего Swagger доступен на `http://127.0.0.1:8000/docs`).
+При локальной разработке по HTTP задайте для backend `SESSION_COOKIE_SECURE=false` и `ENABLE_DOCS=true`. После этого Swagger доступен на `http://127.0.0.1:8000/docs`.
 
 Запуск тестов:
 
