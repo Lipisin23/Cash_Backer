@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Calculator, CreditCard, LogIn, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
+import { Calculator, CreditCard, LogIn, ShieldCheck, UserPlus } from 'lucide-react';
 import { CardCover } from '../components/CardCover';
 
 interface LandingScreenProps {
@@ -36,23 +36,12 @@ export function LandingScreen({ onLogin, onRegister }: LandingScreenProps) {
               <div className="brand-sub">Умный выбор карты для покупки</div>
             </div>
           </div>
-
-          <div className="landing-header-actions">
-            <button type="button" className="btn btn-outline btn-sm" onClick={onLogin}>
-              <LogIn size={14} /> Войти
-            </button>
-          </div>
         </div>
       </header>
 
       <main className="landing-main">
         <section className="landing-hero">
           <div className="landing-copy">
-            <div className="landing-badge">
-              <Sparkles size={14} />
-              Кэшбэк-советник в рублях
-            </div>
-
             <h1 className="landing-title">
               Выбирайте самую выгодную карту{' '}
               <span className="landing-title-accent">за пару секунд</span>
