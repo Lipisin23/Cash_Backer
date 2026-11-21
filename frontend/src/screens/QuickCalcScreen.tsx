@@ -19,7 +19,13 @@ import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
 import { CategoryIcon } from '../components/CategoryIcon';
 import type { RecommendationItem } from '../types/api';
-import { formatDateRu, formatPercent, formatRub, sanitizeHttpUrl } from '../utils/format';
+import {
+  formatDateRu,
+  formatPercent,
+  formatRub,
+  sanitizeHttpUrl,
+  sanitizeMoneyInput,
+} from '../utils/format';
 
 interface QuickCalcScreenProps {
   onOpenCard: (cardId: string) => void;
@@ -51,7 +57,7 @@ export function QuickCalcScreen({
   const queryClient = useQueryClient();
   const [selectedCategory, setSelectedCategory] = useState<string>('SUPERMARKETS');
   const [categorySearch, setCategorySearch] = useState<string>('');
-  const [amountInput, setAmountInput] = useState<string>('2500');
+  const [amountInput, setAmountInput] = useState<string>('');
   const [showAllResults, setShowAllResults] = useState<boolean>(false);
   const [paidFeedback, setPaidFeedback] = useState<string | null>(null);
 
@@ -270,39 +276,43 @@ export function QuickCalcScreen({
             </div>
           </div>
 
-          <div className="calc-block amount-block">
-            <label className="field-label" htmlFor="amount-input">
-              2. Сумма покупки
-            </label>
-            <div className="amount-input-wrap">
-              <input
-                id="amount-input"
-                type="text"
-                inputMode="decimal"
-                className="amount-input"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                placeholder="2500"
-              />
-              <span className="currency-suffix">₽</span>
+          <div className="calc-block">
+            <div className="block-label-row">
+              <label className="field-label" htmlFor="amount-input">
+                2. Сумма покупки
+              </label>
             </div>
+            <div className="amount-block">
+              <div className="amount-input-wrap">
+                <input
+                  id="amount-input"
+                  type="text"
+                  inputMode="decimal"
+                  className="amount-input"
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(sanitizeMoneyInput(e.target.value))}
+                  placeholder="Введите сумму"
+                />
+                <span className="currency-suffix">₽</span>
+              </div>
 
-            <div className="presets-row">
-              {AMOUNT_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className={`preset-btn ${
-                    normalizedAmount === preset ||
-                    normalizedAmount === `${preset}.00`
-                      ? 'active'
-                      : ''
-                  }`}
-                  onClick={() => setAmountInput(preset)}
-                >
-                  {formatRub(preset)}
-                </button>
-              ))}
+              <div className="presets-row">
+                {AMOUNT_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className={`preset-btn ${
+                      normalizedAmount === preset ||
+                      normalizedAmount === `${preset}.00`
+                        ? 'active'
+                        : ''
+                    }`}
+                    onClick={() => setAmountInput(preset)}
+                  >
+                    {formatRub(preset)}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>

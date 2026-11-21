@@ -12,7 +12,12 @@ import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
 import { CustomSelect } from '../components/CustomSelect';
 import type { UserCard } from '../types/api';
-import { formatPercent, formatPeriodRu, formatRub } from '../utils/format';
+import {
+  formatPercent,
+  formatPeriodRu,
+  formatRub,
+  sanitizeMoneyInput,
+} from '../utils/format';
 
 interface MyCardsScreenProps {
   onOpenCard: (cardId: string) => void;
@@ -329,7 +334,7 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                               onChange={(e) =>
                                 setLimitDrafts((prev) => ({
                                   ...prev,
-                                  [uc.id]: e.target.value,
+                                  [uc.id]: sanitizeMoneyInput(e.target.value),
                                 }))
                               }
                               aria-label={`Использованный кэшбэк для ${uc.card.name}`}

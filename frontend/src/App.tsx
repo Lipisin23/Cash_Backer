@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Calculator,
+  ChevronDown,
   CreditCard,
   LogIn,
   LogOut,
@@ -27,6 +28,28 @@ export function App() {
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   const { data: account = null, isLoading: isAuthLoading } = useQuery({
     queryKey: ['auth-me'],
@@ -89,7 +112,9 @@ export function App() {
     return (
       <div className="landing-loading">
         <div className="landing-loading-inner">
-          <div className="brand-logo">₽</div>
+          <div className="brand-logo">
+            <img src="/logo.svg" alt="Кэшбекер" />
+          </div>
           <span className="text-muted">Загрузка...</span>
         </div>
       </div>
@@ -108,9 +133,11 @@ export function App() {
           <header className="topbar">
             <div className="topbar-inner">
               <div className="brand">
-                <div className="brand-logo">₽</div>
+                <div className="brand-logo">
+                  <img src="/logo.svg" alt="Кэшбекер" />
+                </div>
                 <div>
-                  <div className="brand-name">Советник</div>
+                  <div className="brand-name">Кэшбекер</div>
                   <div className="brand-sub">Какую карту выбрать для покупки</div>
                 </div>
               </div>
@@ -141,34 +168,60 @@ export function App() {
 
           <div className="account-bar">
             {account ? (
-              <>
-                <span className="account-pill" title={account.email}>
-                  <User size={14} />
+              <div
+                ref={accountMenuRef}
+                className={`account-menu ${accountMenuOpen ? 'is-open' : ''}`}
+              >
+                <button
+                  type="button"
+                  className="account-menu-trigger"
+                  onClick={() => setAccountMenuOpen((prev) => !prev)}
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  title={account.email}
+                >
+                  <User size={15} />
                   <span className="account-email">{account.email}</span>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  disabled={logoutMutation.isPending}
-                  onClick={() => logoutMutation.mutate()}
-                  title="Выйти из аккаунта"
-                >
-                  <LogOut size={14} /> Выйти
+                  <ChevronDown size={14} className="account-menu-chevron" />
                 </button>
-                <button
-                  type="button"
-                  className="icon-btn icon-btn-danger"
-                  onClick={() => {
-                    deleteAccountMutation.reset();
-                    setDeletePassword('');
-                    setShowDeleteAccountModal(true);
-                  }}
-                  title="Удалить аккаунт"
-                  aria-label="Удалить аккаунт"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </>
+
+                {accountMenuOpen && (
+                  <div className="account-menu-dropdown" role="menu">
+                    <div className="account-menu-header">
+                      <span className="account-menu-label">Аккаунт</span>
+                      <span className="account-menu-email">{account.email}</span>
+                    </div>
+                    <div className="account-menu-divider" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="account-menu-item"
+                      disabled={logoutMutation.isPending}
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        logoutMutation.mutate();
+                      }}
+                    >
+                      <LogOut size={15} />
+                      <span>Выйти</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="account-menu-item account-menu-item-danger"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        deleteAccountMutation.reset();
+                        setDeletePassword('');
+                        setShowDeleteAccountModal(true);
+                      }}
+                    >
+                      <Trash2 size={15} />
+                      <span>Удалить аккаунт</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               <button
                 type="button"

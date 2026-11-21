@@ -57,3 +57,15 @@ export function sanitizeHttpUrl(rawUrl: string | null | undefined): string {
   }
   return '';
 }
+
+export function sanitizeMoneyInput(raw: string): string {
+  const onlyAllowed = raw.replace(/[^0-9.,]/g, '');
+  const match = onlyAllowed.match(/^([0-9]*)([.,])(.*)$/);
+  if (!match) {
+    return onlyAllowed;
+  }
+  const intPart = match[1] || '0';
+  const sep = match[2];
+  const fracPart = match[3].replace(/[.,]/g, '').slice(0, 2);
+  return `${intPart}${sep}${fracPart}`;
+}

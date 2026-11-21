@@ -30,9 +30,11 @@ export function LandingScreen({ onLogin, onRegister }: LandingScreenProps) {
       <header className="landing-header">
         <div className="landing-header-inner">
           <div className="brand">
-            <div className="brand-logo">₽</div>
+            <div className="brand-logo">
+              <img src="/logo.svg" alt="Кэшбекер" />
+            </div>
             <div>
-              <div className="brand-name">Советник</div>
+              <div className="brand-name">Кэшбекер</div>
               <div className="brand-sub">Умный выбор карты для покупки</div>
             </div>
           </div>
@@ -48,7 +50,7 @@ export function LandingScreen({ onLogin, onRegister }: LandingScreenProps) {
             </h1>
 
             <p className="landing-subtitle">
-              Добавьте свои банковские карты, укажите сумму и категорию покупки — Советник сразу
+              Добавьте свои банковские карты, укажите сумму и категорию покупки — Кэшбекер сразу
               покажет, какой картой платить выгоднее с учётом реальных лимитов.
             </p>
 
@@ -90,7 +92,9 @@ export function LandingScreen({ onLogin, onRegister }: LandingScreenProps) {
                   </div>
                 ))}
               </div>
-              <div className="landing-wheel-center">₽</div>
+              <div className="landing-wheel-center">
+                <img src="/logo.svg" alt="Кэшбекер" />
+              </div>
             </div>
           </div>
         </section>
