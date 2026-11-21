@@ -36,6 +36,11 @@ deploy:vm1:
           echo 'ОШИБКА: на ВМ не найден /opt/cashbacker/.env'
           exit 1
         fi
-        docker compose up -d --build --remove-orphans
-        docker image prune -f
+        if docker info >/dev/null 2>&1; then
+          DOCKER_CMD="docker"
+        else
+          DOCKER_CMD="sudo docker"
+        fi
+        $DOCKER_CMD compose up -d --build --remove-orphans
+        $DOCKER_CMD image prune -f
       "
