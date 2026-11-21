@@ -6,7 +6,7 @@
 | --- | --- |
 | Приложение | CashBacker / «Советник» |
 | Ветка приложения | `app` |
-| Проверенная версия приложения | `5ba55c0` — Fix card apply URLs and add interactive piggy bank animation |
+| Проверенная версия приложения | `cc4beff` — Add Prometheus alerts, OpenAPI docs/Swagger, wallet error handling, and CI backup/healthcheck |
 | Дата проверки | 21.11.2026 |
 | Документация | `doxc/CashBacker_Architecture_Documentation.md` |
 
@@ -60,7 +60,7 @@ flowchart LR
 | Компонент | Технологии | Ответственность |
 | --- | --- | --- |
 | Frontend | React 18, TypeScript, Vite, TanStack Query, lucide-react | UI, навигация, формы, состояние запросов, отображение результатов и ошибок |
-| Reverse proxy | Nginx 1.27 Alpine | Раздача SPA, проксирование API/health/Grafana, security headers и HTTP rate limits |
+| Reverse proxy | Nginx 1.27 Alpine | Раздача SPA, проксирование API/health/Grafana/OpenAPI docs, security headers и HTTP rate limits |
 | Backend | FastAPI, Uvicorn, Pydantic 2, SQLAlchemy 2 | REST-контракты, авторизация, валидация, расчёт, сериализация и статистика |
 | База данных | PostgreSQL 16; SQLite для разработки и тестов | Каталог, правила, пользователи, сессии, кошелёк, лимиты и операции |
 | Наблюдаемость | Prometheus, Grafana, Loki, Promtail | Метрики API/БД/расчётов, структурированные логи, dashboards и диагностика |
@@ -81,6 +81,7 @@ flowchart LR
 │   │   └── schemas.py        # Pydantic-схемы
 │   ├── migrations/           # SQL-история миграций PostgreSQL
 │   ├── scripts/seed.py       # идемпотентные демонстрационные данные
+│   ├── scripts/export_openapi.py # экспорт OpenAPI JSON/YAML
 │   └── tests/                # расчёт, API и observability
 ├── frontend/
 │   ├── src/
@@ -92,7 +93,9 @@ flowchart LR
 │   │   └── utils/            # форматирование
 │   └── nginx.conf            # статический сервер и reverse proxy
 ├── monitoring/               # Prometheus, Loki, Promtail, Grafana
+│   └── prometheus/alerts.yml # правила Prometheus Alerting
 ├── scripts/backup_db.sh      # резервное копирование PostgreSQL
+├── docs/                     # экспортированные OpenAPI JSON/YAML
 ├── doxc/                     # архитектура, план MVP и user-story map
 ├── docker-compose.yml
 └── .gitlab-ci.yml
@@ -123,7 +126,7 @@ Backend разделён по слоям: `routes` принимают HTTP-за�
 
 ## 5. Backend и API
 
-FastAPI публикует прикладные маршруты под `/api/v1`. Middleware добавляет request ID, структурированный лог, Prometheus-метрики и единый ответ 500 для необработанных исключений. CORS использует настроенные origins, cookie и `X-Request-ID`.
+FastAPI публикует прикладные маршруты под `/api/v1`. Middleware добавляет request ID, структурированный лог, Prometheus-метрики и единый ответ 500 для необработанных исключений. CORS использует настроенные origins, cookie и `X-Request-ID`. Маршруты и схемы ответов описаны в OpenAPI; ошибки документируются общей схемой `ErrorOut`, а cookie-сессия представлена как `CookieAuth`.
 
 | Метод и маршрут | Назначение | Авторизация |
 | --- | --- | --- |
@@ -217,6 +220,7 @@ SQLAlchemy-модели находятся в `backend/app/models.py`. В produc
 - База данных: `cashbacker_db_up`, обновляемый health endpoint.
 - Бизнес-метрики: количество расчётов по category/scope/status, распределение сумм покупок, события auth.
 - Prometheus опрашивает `backend:8000/metrics` каждые 15 секунд.
+- Правила в `monitoring/prometheus/alerts.yml` поднимают `BackendDown` и `DatabaseDown` при сбое дольше минуты, `High5xxRate` при доле 5xx выше 5% и `HighP95Latency` при p95 latency выше 1 секунды.
 
 ### Логи и dashboards
 
@@ -225,7 +229,9 @@ SQLAlchemy-модели находятся в `backend/app/models.py`. В produc
 - Grafana автоматически получает Prometheus/Loki datasources и dashboard **CashBacker Observability & Diagnostics**.
 - Сквозной `X-Request-ID` возвращается клиенту и помогает связать ошибку UI с записью в логе.
 
-`GET /health` проверяет БД через `SELECT 1` и возвращает 200 или 503 с состоянием database. Swagger, ReDoc и OpenAPI отключены по умолчанию (`ENABLE_DOCS=false`); для разработки их можно включить.
+`GET /health` проверяет БД через `SELECT 1` и возвращает 200 или 503 с состоянием database.
+
+Swagger UI, ReDoc и `/openapi.json` проксируются через Nginx. Они включены по умолчанию (`ENABLE_DOCS=true`) и отключаются настройкой `ENABLE_DOCS=false`. Экспортированные спецификации хранятся в `docs/openapi.json` и `docs/openapi.yaml`; обновить их можно командой `python backend/scripts/export_openapi.py`.
 
 ## 10. Запуск и доставка
 
@@ -242,21 +248,23 @@ docker compose up -d --build
 | `db` | `postgres:16-alpine`, 5432 | Volume `postgres_data`; healthcheck `pg_isready` |
 | `backend` | локальный Dockerfile, 8000 | Ждёт healthy DB; запускает `init_db`, `seed` и Uvicorn |
 | `frontend` | Node build → `nginx:1.27`, 80 | Публичный вход приложения и reverse proxy |
-| `prometheus` | `prom/prometheus:v2.55.1`, внутренний 9090 | Scrape backend; volume `prometheus_data` |
+| `prometheus` | `prom/prometheus:v2.55.1`, внутренний 9090 | Scrape backend, загрузка alert rules; volume `prometheus_data` |
 | `loki` / `promtail` | `grafana/loki` и `promtail:3.3.2` | Сбор и хранение Docker logs |
 | `grafana` | `grafana/grafana:11.4.0`, 3000 | Volume `grafana_data`; доступ через `/grafana/` |
 
 - Frontend: `http://localhost/`.
 - Healthcheck: `http://localhost/health`.
 - Grafana: `http://localhost/grafana/`.
-- Swagger доступен только при `ENABLE_DOCS=true`.
+- Swagger UI: `http://localhost/docs`; ReDoc: `http://localhost/redoc`; OpenAPI JSON: `http://localhost/openapi.json`.
+- В Compose `ENABLE_DOCS=true` по умолчанию; отключить можно через `.env` (`ENABLE_DOCS=false`).
+- Версионируемые схемы OpenAPI лежат в `docs/openapi.json` и `docs/openapi.yaml`; генератор — `python backend/scripts/export_openapi.py`.
 - В Docker Compose Grafana также привязана к `127.0.0.1:3000`; публичный вход проходит через Nginx.
 
 ### CI/CD
 
 - Backend job использует Python 3.12, устанавливает `./backend[dev]` и запускает `pytest -v`.
 - Frontend job использует Node 20, выполняет `npm ci` и `npm run build`.
-- Deploy job запускается для ветки `app`: по SSH копирует проект в `/opt/cashbacker` и выполняет `docker compose up -d --build --remove-orphans`.
+- Deploy job запускается для ветки `app`: по SSH копирует проект в `/opt/cashbacker`, создаёт backup БД перед обновлением (если БД уже запущена), выполняет `docker compose up -d --build --remove-orphans` и проверяет `/health`. При неудаче healthcheck job выводит состояние Compose и последние логи backend/frontend и завершается ошибкой.
 - На VM должен быть настроен `.env`; job поддерживает `docker` и `sudo docker`.
 
 ### Резервное копирование
@@ -309,4 +317,4 @@ docker compose up -d --build
 
 ---
 
-**Источник истины для этой версии:** код ветки `app`, проверенный на commit `5ba55c0`. При изменении API, схемы БД, frontend-сценариев или Compose-конфигурации обновляйте эту документацию.
+**Источник истины для этой версии:** код ветки `app`, проверенный на commit `cc4beff`. При изменении API, схемы БД, frontend-сценариев, OpenAPI или Compose-конфигурации обновляйте эту документацию.
