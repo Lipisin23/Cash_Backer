@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { CardCover } from '../components/CardCover';
+import { CustomSelect } from '../components/CustomSelect';
 import type { UserCard } from '../types/api';
 import { formatPercent, formatPeriodRu, formatRub } from '../utils/format';
 
@@ -139,19 +140,26 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
 
           {availableToAdd.length > 0 && (
             <div className="add-card-bar">
-              <select
-                className="select-input"
+              <CustomSelect
+                className="add-card-select"
                 value={selectedToAdd}
-                onChange={(e) => setSelectedToAdd(e.target.value)}
-                aria-label="Выберите карту для добавления"
-              >
-                <option value="">Выберите карту из каталога...</option>
-                {availableToAdd.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.bank.name} — {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedToAdd}
+                placeholder="Выберите карту из каталога..."
+                ariaLabel="Выберите карту для добавления"
+                align="right"
+                options={availableToAdd.map((c) => ({
+                  value: c.id,
+                  label: c.name,
+                  subtitle: c.bank.name,
+                  dotColor: c.bank.accent_color,
+                  cardCover: {
+                    slug: c.slug,
+                    bankSlug: c.bank.slug,
+                    cardName: c.name,
+                    bankName: c.bank.name,
+                  },
+                }))}
+              />
               <button
                 type="button"
                 className="btn btn-primary"

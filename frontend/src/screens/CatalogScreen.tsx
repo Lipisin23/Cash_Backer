@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, CreditCard, Plus, Search } from 'lucide-react';
+import { Check, CreditCard, Layers, Landmark, Plus, Search } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { CardCover } from '../components/CardCover';
+import { CategoryIcon } from '../components/CategoryIcon';
+import { CustomSelect } from '../components/CustomSelect';
 import { formatPercent } from '../utils/format';
 
 interface CatalogScreenProps {
@@ -41,9 +43,18 @@ export function CatalogScreen({
   });
 
   const banks = useMemo(() => {
-    const map = new Map<string, string>();
-    allCards.forEach((c) => map.set(c.bank.slug, c.bank.name));
-    return Array.from(map.entries()).map(([slug, name]) => ({ slug, name }));
+    const map = new Map<string, { name: string; accentColor: string }>();
+    allCards.forEach((c) =>
+      map.set(c.bank.slug, {
+        name: c.bank.name,
+        accentColor: c.bank.accent_color,
+      })
+    );
+    return Array.from(map.entries()).map(([slug, info]) => ({
+      slug,
+      name: info.name,
+      accentColor: info.accentColor,
+    }));
   }, [allCards]);
 
   return (
@@ -71,33 +82,44 @@ export function CatalogScreen({
             />
           </div>
 
-          <select
-            className="select-input"
+          <CustomSelect
+            className="catalog-filter-select"
             value={categoryCode}
-            onChange={(e) => setCategoryCode(e.target.value)}
-            aria-label="Фильтр по категории"
-          >
-            <option value="">Все категории</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.code}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+            onChange={setCategoryCode}
+            ariaLabel="Фильтр по категории"
+            options={[
+              {
+                value: '',
+                label: 'Все категории',
+                icon: <Layers size={14} />,
+              },
+              ...categories.map((cat) => ({
+                value: cat.code,
+                label: cat.name,
+                icon: <CategoryIcon icon={cat.icon} size={14} />,
+              })),
+            ]}
+          />
 
-          <select
-            className="select-input"
+          <CustomSelect
+            className="catalog-filter-select"
             value={bankSlug}
-            onChange={(e) => setBankSlug(e.target.value)}
-            aria-label="Фильтр по банку"
-          >
-            <option value="">Все банки</option>
-            {banks.map((b) => (
-              <option key={b.slug} value={b.slug}>
-                {b.name}
-              </option>
-            ))}
-          </select>
+            onChange={setBankSlug}
+            ariaLabel="Фильтр по банку"
+            align="right"
+            options={[
+              {
+                value: '',
+                label: 'Все банки',
+                icon: <Landmark size={14} />,
+              },
+              ...banks.map((b) => ({
+                value: b.slug,
+                label: b.name,
+                dotColor: b.accentColor,
+              })),
+            ]}
+          />
         </div>
 
         {isLoading ? (
