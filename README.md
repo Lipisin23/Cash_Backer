@@ -36,6 +36,12 @@
 └── docker-compose.yml        # PostgreSQL + backend + frontend + Prometheus/Loki/Grafana
 ```
 
+## Документация проекта
+
+- [Архитектура системы](doxc/CashBacker_Architecture_Documentation.md) — актуальное описание реализации.
+- [План MVP](doxc/specification.md) — первоначальный план разработки.
+- [Карта пользовательских историй](doxc/user-story-map.md).
+
 ## Ручной запуск для разработки
 
 ### Backend
