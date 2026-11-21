@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_user
 from app.core.db import get_db
 from app.models import Card, Category, User, UserCard, UserMonthlyLimit
-from app.schemas import LimitPatch, MyCardCategoriesPatch, MyCardCreate, UserCardOut
+from app.schemas import ErrorOut, LimitPatch, MyCardCategoriesPatch, MyCardCreate, UserCardOut
 from app.services.serializers import list_user_cards, resolve_card
 
 router = APIRouter()
@@ -46,12 +46,31 @@ def _validate_selected_categories(db: Session, card: Card, raw_codes: list[str])
     return normalized
 
 
-@router.get("/my-cards", response_model=list[UserCardOut])
+@router.get(
+    "/my-cards",
+    response_model=list[UserCardOut],
+    summary="Список карт пользователя",
+    description="Возвращает все карты в кошельке текущего пользователя с выбранными категориями и лимитами за текущий месяц.",
+    responses={
+        401: {"model": ErrorOut, "description": "Требуется авторизация"},
+    },
+)
 def my_cards(db: Session = Depends(get_db), user: User = Depends(require_user)):
     return list_user_cards(db, user)
 
 
-@router.post("/my-cards", response_model=list[UserCardOut], status_code=201)
+@router.post(
+    "/my-cards",
+    response_model=list[UserCardOut],
+    status_code=201,
+    summary="Добавить карту в кошелёк",
+    description="Добавляет карту из каталога в кошелёк пользователя (идемпотентно, если карта уже добавлена).",
+    responses={
+        401: {"model": ErrorOut, "description": "Требуется авторизация"},
+        404: {"model": ErrorOut, "description": "Карта не найдена в каталоге"},
+        422: {"model": ErrorOut, "description": "Превышен лимит выбираемых категорий или неизвестный код категории"},
+    },
+)
 def add_my_card(
     payload: MyCardCreate,
     db: Session = Depends(get_db),
@@ -78,9 +97,18 @@ def add_my_card(
     return list_user_cards(db, user)
 
 
-@router.delete("/my-cards/{item_id}", response_model=list[UserCardOut])
+@router.delete(
+    "/my-cards/{item_id}",
+    response_model=list[UserCardOut],
+    summary="Удалить карту из кошелька",
+    description="Удаляет карту из кошелька пользователя по ID записи кошелька, ID карты или slug карты.",
+    responses={
+        401: {"model": ErrorOut, "description": "Требуется авторизация"},
+        404: {"model": ErrorOut, "description": "Карта в кошельке не найдена"},
+    },
+)
 def delete_my_card(
-    item_id: str,
+    item_id: str = Path(description="ID записи в кошельке, ID карты или slug карты"),
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):
@@ -106,10 +134,20 @@ def delete_my_card(
     return list_user_cards(db, user)
 
 
-@router.patch("/my-cards/{user_card_id}", response_model=list[UserCardOut])
+@router.patch(
+    "/my-cards/{user_card_id}",
+    response_model=list[UserCardOut],
+    summary="Обновить выбранные категории карты",
+    description="Устанавливает список выбранных на текущий месяц категорий для карты в кошельке.",
+    responses={
+        401: {"model": ErrorOut, "description": "Требуется авторизация"},
+        404: {"model": ErrorOut, "description": "Карта в кошельке не найдена"},
+        422: {"model": ErrorOut, "description": "Превышено max_selected_categories или указан неизвестный код категории"},
+    },
+)
 def update_my_card_categories(
-    user_card_id: str,
-    payload: MyCardCategoriesPatch,
+    user_card_id: str = Path(description="Числовой ID записи карты в кошельке (`UserCardOut.id`)"),
+    payload: MyCardCategoriesPatch = ...,
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):
@@ -127,10 +165,19 @@ def update_my_card_categories(
     return list_user_cards(db, user)
 
 
-@router.patch("/my-cards/{user_card_id}/limit", response_model=list[UserCardOut])
+@router.patch(
+    "/my-cards/{user_card_id}/limit",
+    response_model=list[UserCardOut],
+    summary="Обновить использованный месячный лимит",
+    description="Вручную обновляет сумму уже накопленного кэшбэка за текущий месяц (`YYYY-MM`) по карте пользователя.",
+    responses={
+        401: {"model": ErrorOut, "description": "Требуется авторизация"},
+        404: {"model": ErrorOut, "description": "Карта в кошельке не найдена"},
+    },
+)
 def update_limit(
-    user_card_id: str,
-    payload: LimitPatch,
+    user_card_id: str = Path(description="Числовой ID записи карты в кошельке (`UserCardOut.id`)"),
+    payload: LimitPatch = ...,
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):

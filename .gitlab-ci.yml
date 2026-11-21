@@ -63,6 +63,37 @@ deploy:vm1:
         else
           DOCKER_CMD="sudo docker"
         fi
+        if [ -n "$($DOCKER_CMD compose ps --status running -q db 2>/dev/null || true)" ]; then
+          echo "Создание бэкапа БД перед обновлением..."
+          DOCKER_CMD="$DOCKER_CMD" sh scripts/backup_db.sh
+        else
+          echo "Сервис db ещё не запущен, пропускаем pre-deploy бэкап."
+        fi
         $DOCKER_CMD compose up -d --build --remove-orphans
+        echo "Проверка готовности http://127.0.0.1/health..."
+        HEALTH_OK=0
+        for i in $(seq 1 20); do
+          if command -v curl >/dev/null 2>&1; then
+            if curl -fsS --max-time 3 http://127.0.0.1/health; then
+              echo ""
+              HEALTH_OK=1
+              break
+            fi
+          elif command -v wget >/dev/null 2>&1; then
+            if wget -qO- --timeout=3 http://127.0.0.1/health; then
+              echo ""
+              HEALTH_OK=1
+              break
+            fi
+          fi
+          echo "Попытка $i/20: сервис ещё запускается..."
+          sleep 3
+        done
+        if [ "$HEALTH_OK" -ne 1 ]; then
+          echo "ОШИБКА: http://127.0.0.1/health не ответил 200 OK после деплоя"
+          $DOCKER_CMD compose ps
+          $DOCKER_CMD compose logs --tail=50 backend frontend
+          exit 1
+        fi
         $DOCKER_CMD image prune -f
       ENDSSH

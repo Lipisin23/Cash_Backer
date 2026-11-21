@@ -259,6 +259,22 @@ export function App() {
       </header>
 
       <main className="main-container">
+        {toggleWalletMutation.isError && (
+          <div className="state-box state-error state-dismissible app-error-banner" role="alert">
+            <span>
+              Не удалось обновить «Мои карты»:{' '}
+              {(toggleWalletMutation.error as Error).message}
+            </span>
+            <button
+              type="button"
+              className="state-close-btn"
+              onClick={() => toggleWalletMutation.reset()}
+              aria-label="Скрыть ошибку"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
         <div key={activeTab} className="screen-enter">
           {activeTab === 'calc' && (
             <QuickCalcScreen

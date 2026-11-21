@@ -78,10 +78,11 @@ docker compose up -d --build
 ```
 
 - Frontend UI: `http://localhost` (порт `80`)
+- Swagger UI: `http://localhost/docs` (и ReDoc на `http://localhost/redoc`, схема OpenAPI на `http://localhost/openapi.json`)
 - Grafana (метрики Prometheus + JSON-логи Loki): `http://localhost/grafana/` (логин `admin`, пароль из `GRAFANA_ADMIN_PASSWORD` или `POSTGRES_PASSWORD`)
 - Healthcheck (с проверкой PostgreSQL `SELECT 1`): `GET /health` (`http://localhost/health`)
 - Prometheus-метрики: `GET /metrics` (внутри Docker-сети на `backend:8000/metrics`)
-- Swagger Docs: по умолчанию отключён (`ENABLE_DOCS=false`); для включения в dev-стенде задайте `ENABLE_DOCS=true` в `.env`.
+- Swagger Docs: включён по умолчанию (`ENABLE_DOCS=true`), при необходимости можно отключить в `.env` (`ENABLE_DOCS=false`). Статические спецификации сохранены в `docs/openapi.json` и `docs/openapi.yaml` (обновляются скриптом `python backend/scripts/export_openapi.py`).
 
 ## Резервное копирование БД и миграции
 

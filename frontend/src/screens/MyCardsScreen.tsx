@@ -5,6 +5,7 @@ import {
   Plus,
   Trash2,
   Wallet,
+  X,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { BankLogo } from '../components/BankLogo';
@@ -94,6 +95,19 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
   const myCardIds = new Set(myCards.map((uc) => uc.card_id));
   const availableToAdd = allCards.filter((c) => !myCardIds.has(c.id));
 
+  const walletError =
+    addMutation.error ??
+    removeMutation.error ??
+    categoriesMutation.error ??
+    limitMutation.error;
+
+  const dismissWalletError = () => {
+    addMutation.reset();
+    removeMutation.reset();
+    categoriesMutation.reset();
+    limitMutation.reset();
+  };
+
   const toggleCategory = (uc: UserCard, categoryCode: string) => {
     const exists = uc.selected_category_codes.includes(categoryCode);
     let next: string[];
@@ -181,6 +195,22 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
             </div>
           )}
         </div>
+
+        {walletError && (
+          <div className="state-box state-error state-dismissible" role="alert">
+            <span>
+              Ошибка операции с картой: {(walletError as Error).message}
+            </span>
+            <button
+              type="button"
+              className="state-close-btn"
+              onClick={dismissWalletError}
+              aria-label="Скрыть ошибку"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
 
         {isLoading && <div className="state-box">Загрузка кошелька...</div>}
 

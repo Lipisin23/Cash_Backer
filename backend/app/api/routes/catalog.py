@@ -1,12 +1,12 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.db import get_db
 from app.models import Bank, Card, CashbackRule, Category
-from app.schemas import CardDetailOut, CardSummaryOut, CategoryOut
+from app.schemas import CardDetailOut, CardSummaryOut, CategoryOut, ErrorOut
 from app.services.calculation import is_rule_active_on
 from app.services.serializers import resolve_card, serialize_card_detail, serialize_card_summary
 
@@ -17,7 +17,12 @@ def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-@router.get("/categories", response_model=list[CategoryOut])
+@router.get(
+    "/categories",
+    response_model=list[CategoryOut],
+    summary="Список категорий покупок",
+    description="Возвращает все доступные категории покупок (включая базовую категорию `ALL_PURCHASES`).",
+)
 def categories(db: Session = Depends(get_db)):
     rows = db.scalars(select(Category).order_by(Category.is_fallback, Category.id)).all()
     return [
@@ -32,11 +37,28 @@ def categories(db: Session = Depends(get_db)):
     ]
 
 
-@router.get("/cards", response_model=list[CardSummaryOut])
+@router.get(
+    "/cards",
+    response_model=list[CardSummaryOut],
+    summary="Каталог банковских карт",
+    description="Возвращает список активных карт с фильтрацией по категории, банку и поисковому запросу.",
+)
 def cards(
-    category_code: str | None = Query(default=None, max_length=80),
-    bank_slug: str | None = Query(default=None, max_length=80),
-    search: str | None = Query(default=None, max_length=100),
+    category_code: str | None = Query(
+        default=None,
+        max_length=80,
+        description="Фильтр по коду категории с активным правилом (например, `SUPERMARKETS`)",
+    ),
+    bank_slug: str | None = Query(
+        default=None,
+        max_length=80,
+        description="Фильтр по slug банка (например, `t-bank`, `vtb`)",
+    ),
+    search: str | None = Query(
+        default=None,
+        max_length=100,
+        description="Поиск по названию карты или банка",
+    ),
     db: Session = Depends(get_db),
 ):
     today = date.today()
@@ -71,8 +93,19 @@ def cards(
     return [serialize_card_summary(c, today) for c in card_rows]
 
 
-@router.get("/cards/{card_id}", response_model=CardDetailOut)
-def card(card_id: str, db: Session = Depends(get_db)):
+@router.get(
+    "/cards/{card_id}",
+    response_model=CardDetailOut,
+    summary="Детальная информация о карте",
+    description="Возвращает полную карточку карты с актуальными на текущую дату правилами кэшбэка.",
+    responses={
+        404: {"model": ErrorOut, "description": "Карта не найдена"},
+    },
+)
+def card(
+    card_id: str = Path(description="Числовой ID или slug карты (например, `tbank-black`)"),
+    db: Session = Depends(get_db),
+):
     c = resolve_card(db, card_id)
     if not c:
         raise HTTPException(404, "card not found")
