@@ -5,6 +5,7 @@ import { apiClient } from '../api/client';
 import type { Account } from '../types/api';
 
 interface AuthModalProps {
+  initialMode?: AuthMode;
   onClose: () => void;
   onSuccess: (account: Account) => void;
 }
@@ -28,8 +29,8 @@ function formatAuthError(err: unknown): string {
   return msg.replace(/^API \d+:\s*/, '');
 }
 
-export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
-  const [mode, setMode] = useState<AuthMode>('login');
+export function AuthModal({ initialMode = 'login', onClose, onSuccess }: AuthModalProps) {
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -103,7 +104,7 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
             <p className="section-subtitle">
               {mode === 'login'
                 ? 'Ваши карты и лимиты будут доступны с любого устройства.'
-                : 'Карты и лимиты из текущей сессии сохранятся в аккаунте.'}
+                : 'Создайте аккаунт, чтобы добавлять свои карты и отслеживать кэшбэк.'}
             </p>
           </div>
           <button

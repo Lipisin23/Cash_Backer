@@ -14,6 +14,7 @@ import { apiClient } from './api/client';
 import { AuthModal } from './components/AuthModal';
 import { CardDetailModal } from './components/CardDetailModal';
 import { CatalogScreen } from './screens/CatalogScreen';
+import { LandingScreen } from './screens/LandingScreen';
 import { MyCardsScreen } from './screens/MyCardsScreen';
 import { QuickCalcScreen } from './screens/QuickCalcScreen';
 
@@ -23,17 +24,18 @@ export function App() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ActiveTab>('calc');
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
+
+  const { data: account = null, isLoading: isAuthLoading } = useQuery({
+    queryKey: ['auth-me'],
+    queryFn: () => apiClient.getMe(),
+  });
 
   const { data: myCards = [] } = useQuery({
     queryKey: ['my-cards'],
     queryFn: () => apiClient.getMyCards(),
-  });
-
-  const { data: account = null } = useQuery({
-    queryKey: ['auth-me'],
-    queryFn: () => apiClient.getMe(),
+    enabled: Boolean(account),
   });
 
   const logoutMutation = useMutation({
@@ -81,17 +83,35 @@ export function App() {
     },
   });
 
+  if (isAuthLoading) {
+    return (
+      <div className="landing-loading">
+        <div className="landing-loading-inner">
+          <div className="brand-logo">₽</div>
+          <span className="text-muted">Загрузка...</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand">
-            <div className="brand-logo">₽</div>
-            <div>
-              <div className="brand-name">Советник</div>
-              <div className="brand-sub">Какую карту выбрать для покупки</div>
-            </div>
-          </div>
+    <>
+      {!account ? (
+        <LandingScreen
+          onLogin={() => setAuthModalMode('login')}
+          onRegister={() => setAuthModalMode('register')}
+        />
+      ) : (
+        <div className="app-shell">
+          <header className="topbar">
+            <div className="topbar-inner">
+              <div className="brand">
+                <div className="brand-logo">₽</div>
+                <div>
+                  <div className="brand-name">Советник</div>
+                  <div className="brand-sub">Какую карту выбрать для покупки</div>
+                </div>
+              </div>
 
           <nav className="nav-tabs" aria-label="Основные разделы">
             <button
@@ -150,7 +170,7 @@ export function App() {
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
-                onClick={() => setShowAuthModal(true)}
+                onClick={() => setAuthModalMode('login')}
               >
                 <LogIn size={14} /> Войти
               </button>
@@ -192,18 +212,6 @@ export function App() {
           onToggleWallet={(cardId, currentlyInWallet) =>
             toggleWalletMutation.mutate({ cardId, currentlyInWallet })
           }
-        />
-      )}
-
-      {showAuthModal && (
-        <AuthModal
-          onClose={() => setShowAuthModal(false)}
-          onSuccess={(acc) => {
-            queryClient.setQueryData(['auth-me'], acc);
-            queryClient.invalidateQueries({ queryKey: ['my-cards'] });
-            queryClient.invalidateQueries({ queryKey: ['recommendations'] });
-            queryClient.invalidateQueries({ queryKey: ['stats'] });
-          }}
         />
       )}
 
@@ -276,7 +284,23 @@ export function App() {
           </div>
         </div>
       )}
-    </div>
+        </div>
+      )}
+
+      {authModalMode !== null && (
+        <AuthModal
+          initialMode={authModalMode}
+          onClose={() => setAuthModalMode(null)}
+          onSuccess={(acc) => {
+            setAuthModalMode(null);
+            queryClient.setQueryData(['auth-me'], acc);
+            queryClient.invalidateQueries({ queryKey: ['my-cards'] });
+            queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+            queryClient.invalidateQueries({ queryKey: ['stats'] });
+          }}
+        />
+      )}
+    </>
   );
 }
 
