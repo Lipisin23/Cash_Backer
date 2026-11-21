@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
-  PiggyBank,
   Plus,
   Trash2,
   Wallet,
@@ -11,6 +10,7 @@ import { apiClient } from '../api/client';
 import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
 import { CustomSelect } from '../components/CustomSelect';
+import { InteractivePiggyBank } from '../components/InteractivePiggyBank';
 import type { UserCard } from '../types/api';
 import {
   formatPercent,
@@ -25,6 +25,7 @@ interface MyCardsScreenProps {
 
 export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
   const queryClient = useQueryClient();
+  const statLabelRef = useRef<HTMLSpanElement>(null);
   const [selectedToAdd, setSelectedToAdd] = useState<string>('');
   const [limitDrafts, setLimitDrafts] = useState<Record<string, string>>({});
 
@@ -115,10 +116,12 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
       {/* Статистика */}
       <section className="panel stat-panel">
         <div className="stat-header">
-          <PiggyBank size={20} />
+          <InteractivePiggyBank targetRef={statLabelRef} />
           <div>
             <div className="stat-label">
-              Начислено за {formatPeriodRu(stats?.period_ym)}
+              <span ref={statLabelRef} className="stat-label-text">
+                Начислено за {formatPeriodRu(stats?.period_ym)}
+              </span>
             </div>
             <div className="stat-value">
               +{formatRub(stats?.total_cashback_rub ?? '0')}

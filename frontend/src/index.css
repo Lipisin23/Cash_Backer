@@ -1655,6 +1655,74 @@ code {
   color: var(--emerald);
 }
 
+.stat-label-text {
+  display: inline-block;
+}
+
+.pig-trigger {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 8px;
+}
+
+.pig-trigger:focus-visible {
+  outline: 2px solid rgba(5, 150, 105, 0.45);
+  outline-offset: 2px;
+}
+
+.pig-mover {
+  position: relative;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.pig-sprite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center 75%;
+  will-change: transform;
+  transition: transform 0.18s var(--ease-smooth);
+}
+
+.pig-trigger.is-animating .pig-sprite {
+  transition: none;
+}
+
+.pig-trigger:not(.is-animating):hover .pig-sprite {
+  transform: translateY(-2px) rotate(-5deg) scale(1.06);
+}
+
+.pig-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 16px;
+  height: 4px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: rgba(5, 150, 105, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+  will-change: transform, opacity;
+}
+
 .stat-label {
   font-size: 13px;
   color: var(--text-muted);
