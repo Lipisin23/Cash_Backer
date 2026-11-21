@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import current_user, require_user, set_session_cookie
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.observability import AUTH_EVENTS_TOTAL
 from app.core.rate_limit import get_client_ip, rate_limiter
 from app.core.security import (
     hash_password,
@@ -51,11 +52,14 @@ def register(
     email = normalize_email(payload.email)
     pwd_error = validate_password_strength(payload.password, email)
     if pwd_error:
+        AUTH_EVENTS_TOTAL.labels(action="register", outcome="validation_error").inc()
         raise HTTPException(status_code=422, detail=pwd_error)
 
     if db.scalar(select(User).where(User.email == email)):
+        AUTH_EVENTS_TOTAL.labels(action="register", outcome="conflict").inc()
         raise HTTPException(status_code=409, detail="email already registered")
     if existing_user and existing_user.email:
+        AUTH_EVENTS_TOTAL.labels(action="register", outcome="conflict").inc()
         raise HTTPException(status_code=409, detail="account already authenticated")
 
     user = User(
@@ -70,10 +74,12 @@ def register(
         db.commit()
     except IntegrityError:
         db.rollback()
+        AUTH_EVENTS_TOTAL.labels(action="register", outcome="conflict").inc()
         raise HTTPException(status_code=409, detail="email already registered")
 
     db.refresh(user)
     set_session_cookie(response, raw_token)
+    AUTH_EVENTS_TOTAL.labels(action="register", outcome="success").inc()
     return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at)
 
 
@@ -93,12 +99,14 @@ def login(
     user = db.scalar(select(User).where(User.email == email))
     if not user or not user.password_hash or not verify_password(payload.password, user.password_hash):
         rate_limiter.record_failure(failure_key, max_failures=5, window_seconds=900, lockout_seconds=300)
+        AUTH_EVENTS_TOTAL.labels(action="login", outcome="failure").inc()
         raise HTTPException(status_code=401, detail="invalid email or password")
 
     rate_limiter.reset_failures(failure_key)
     raw_token = _create_user_session(db, user)
     db.commit()
     set_session_cookie(response, raw_token)
+    AUTH_EVENTS_TOTAL.labels(action="login", outcome="success").inc()
     return AccountOut(id=str(user.id), email=user.email, created_at=user.created_at)
 
 
@@ -118,6 +126,7 @@ def logout(
         )
     db.commit()
     response.delete_cookie("session_token", path="/")
+    AUTH_EVENTS_TOTAL.labels(action="logout", outcome="success").inc()
 
 
 @router.get("/auth/me", response_model=AccountOut)

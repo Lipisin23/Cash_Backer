@@ -1,8 +1,11 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user
 from app.core.db import get_db
+from app.core.observability import RECOMMENDATION_AMOUNT_RUB, RECOMMENDATIONS_TOTAL
 from app.models import User, utc_now
 from app.schemas import (
     BetterCatalogOfferOut,
@@ -15,6 +18,7 @@ from app.services.calculation import calculate_recommendations, format_decimal_2
 from app.services.serializers import sanitize_http_url
 
 router = APIRouter()
+logger = logging.getLogger("cashbacker.recommendations")
 
 
 @router.post("/recommendations", response_model=RecommendationOut)
@@ -24,6 +28,9 @@ def recommendations(
     user: User | None = Depends(current_user),
 ):
     if payload.scope == "my_cards" and not user:
+        RECOMMENDATIONS_TOTAL.labels(
+            category=payload.category_code, scope=payload.scope, status="unauthorized"
+        ).inc()
         raise HTTPException(401, "session required for my_cards")
     try:
         raw, offer = calculate_recommendations(
@@ -34,7 +41,19 @@ def recommendations(
             user.id if user else None,
         )
     except ValueError as exc:
+        RECOMMENDATIONS_TOTAL.labels(
+            category=payload.category_code, scope=payload.scope, status="not_found"
+        ).inc()
         raise HTTPException(404, str(exc)) from exc
+
+    RECOMMENDATIONS_TOTAL.labels(
+        category=payload.category_code, scope=payload.scope, status="ok"
+    ).inc()
+    RECOMMENDATION_AMOUNT_RUB.observe(float(payload.amount_rub))
+    logger.info(
+        "recommendation_calculated",
+        extra={"category": payload.category_code, "scope": payload.scope},
+    )
 
     items = [
         RecommendationItem(

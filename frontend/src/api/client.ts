@@ -22,6 +22,7 @@ async function httpRequest<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
+    const requestId = res.headers.get('X-Request-ID');
     const text = await res.text();
     let detail = text || res.statusText;
     try {
@@ -30,6 +31,12 @@ async function httpRequest<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // keep raw text
     }
+    console.error('[CashBacker API error]', {
+      path,
+      status: res.status,
+      requestId,
+      detail,
+    });
     throw new Error(`API ${res.status}: ${detail}`);
   }
   if (res.status === 204) {
