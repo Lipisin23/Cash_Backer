@@ -1097,6 +1097,12 @@ code {
     text-align: center;
   }
 
+  .rec-card-cover-btn {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
   .rec-card .card-cover-sm {
     width: 100%;
     max-width: 224px;
@@ -1127,13 +1133,31 @@ code {
     gap: 8px;
   }
 
+  .rec-card-actions:not(:has(> .btn-primary)) {
+    display: none;
+  }
+
+  .rec-card-actions > .btn-outline {
+    display: none;
+  }
+
   .rec-card-actions > .btn {
-    flex: 1 1 118px;
+    flex: 1 1 100%;
     justify-content: center;
-    padding: 8px 10px;
-    font-size: 12.5px;
+    padding: 10px 14px;
+    font-size: 13px;
     white-space: nowrap;
   }
+}
+
+.rec-card-cover-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: inline-flex;
+  flex-shrink: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .rec-card {
@@ -1181,6 +1205,18 @@ code {
     0 12px 28px -6px rgba(5, 150, 105, 0.14);
 }
 
+.rec-card.rec-card-offer {
+  border-color: rgba(4, 120, 87, 0.35);
+  background: linear-gradient(
+    180deg,
+    rgba(6, 78, 59, 0.05) 0%,
+    #ffffff 38%
+  );
+  box-shadow:
+    0 1px 3px rgba(6, 78, 59, 0.08),
+    0 12px 28px -6px rgba(6, 78, 59, 0.12);
+}
+
 .rec-card-top {
   display: flex;
   align-items: center;
@@ -1190,6 +1226,9 @@ code {
 }
 
 .rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
   font-weight: 700;
   padding: 4px 10px;
@@ -1203,6 +1242,18 @@ code {
   background: var(--emerald);
   border-color: var(--emerald);
   color: #fff;
+}
+
+.rank-badge.rank-offer {
+  background: #064e3b;
+  border-color: #064e3b;
+  color: #ecfdf5;
+}
+
+.badge-offer-delta {
+  background: var(--emerald-soft);
+  color: var(--emerald-dark);
+  font-weight: 700;
 }
 
 .rec-badges {
@@ -2038,12 +2089,17 @@ code {
     transform var(--dur-fast) var(--ease-smooth);
 }
 
-.cat-chip:hover {
+.cat-chip:hover:not(:disabled):not(.static) {
   border-color: var(--emerald);
 }
 
-.cat-chip:active:not(.static) {
+.cat-chip:active:not(.static):not(:disabled) {
   transform: scale(0.96);
+}
+
+.cat-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .cat-chip.active {
@@ -3015,71 +3071,223 @@ code {
 }
 
 /* Smartphone adaptation across app screens */
+.wallet-holder-wrap,
+.wallet-focus-backdrop {
+  display: none;
+}
+
 @media (max-width: 820px) {
-  .wallet-table thead {
+  .table-wrap {
     display: none;
   }
 
-  .wallet-table,
-  .wallet-table tbody,
-  .wallet-table tr,
-  .wallet-table td {
+  .wallet-holder-wrap {
     display: block;
+  }
+
+  .wallet-holder {
+    background: linear-gradient(180deg, #eef5f1 0%, #e1ece6 100%);
+    border: 1px solid rgba(6, 78, 59, 0.14);
+    border-radius: 22px;
+    padding: 14px 12px;
+    box-shadow: inset 0 2px 6px rgba(6, 78, 59, 0.06);
+  }
+
+  .wallet-holder-stack {
+    display: flex;
+    flex-direction: column;
+    max-width: 380px;
     width: 100%;
+    margin: 0 auto;
   }
 
-  .wallet-table tr {
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--surface-muted);
-    padding: 14px;
-    margin-bottom: 12px;
+  .wallet-holder-slot {
+    position: relative;
+    height: 68px;
+    overflow: visible;
   }
 
-  .wallet-table tr:last-child {
-    margin-bottom: 0;
+  .wallet-holder-slot.is-front {
+    height: auto;
   }
 
-  .wallet-table td {
-    padding: 10px 0;
-    border-bottom: 1px solid rgba(6, 78, 59, 0.08);
-  }
-
-  .wallet-table td:first-child {
-    padding-top: 0;
-  }
-
-  .wallet-table td:last-child {
-    padding-bottom: 0;
-    border-bottom: none;
-  }
-
-  .wallet-table td:nth-child(2)::before,
-  .wallet-table td:nth-child(3)::before {
+  .wallet-holder-card {
+    position: relative;
+    width: 100%;
+    border: none;
+    padding: 0;
+    background: transparent;
+    border-radius: 16px;
+    overflow: hidden;
     display: block;
-    margin-bottom: 8px;
-    font-size: 11px;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow:
+      0 -6px 18px rgba(15, 23, 42, 0.14),
+      0 10px 24px rgba(15, 23, 42, 0.18),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+    transition: transform 0.2s var(--ease-smooth), box-shadow 0.2s var(--ease-smooth);
+  }
+
+  .wallet-holder-card:active {
+    transform: translateY(-6px) scale(0.99);
+  }
+
+  .wallet-holder-card .card-cover {
+    width: 100%;
+    border-radius: 16px;
+    box-shadow: none;
+  }
+
+  .wallet-focus-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    overscroll-behavior: contain;
+    animation: modalBackdropIn 0.2s ease forwards;
+  }
+
+  .wallet-focus-sheet {
+    width: 100%;
+    max-width: 460px;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
+    background: var(--surface);
+    border-radius: 22px;
+    padding: 18px 16px;
+    box-shadow: 0 28px 64px rgba(15, 23, 42, 0.34);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    animation: walletCardPopIn 0.26s var(--ease-smooth) forwards;
+  }
+
+  .wallet-focus-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .wallet-focus-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+
+  .wallet-focus-cover {
+    width: 100%;
+    max-width: 330px;
+  }
+
+  .wallet-focus-cover .card-cover {
+    width: 100%;
+    border-radius: 16px;
+    box-shadow:
+      0 14px 32px rgba(15, 23, 42, 0.24),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  }
+
+  .wallet-focus-title {
+    margin: 2px 0 0;
+    font-size: 19px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    line-height: 1.25;
+  }
+
+  .wallet-focus-sub {
+    margin: 0;
+    font-size: 13px;
     color: var(--text-muted);
   }
 
-  .wallet-table td:nth-child(2)::before {
-    content: 'Категории на месяц';
+  .wallet-focus-cats {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
-  .wallet-table td:nth-child(3)::before {
-    content: 'Использовано за месяц';
-  }
-
-  .wallet-table td:last-child .row-actions {
+  .wallet-focus-cats-head {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
+    gap: 8px;
   }
 
-  .wallet-table td:last-child .row-actions .btn {
+  .wallet-focus-cats-label {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .wallet-focus-counter {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .wallet-focus-counter.has-selected {
+    background: var(--emerald-soft);
+    border-color: rgba(5, 150, 105, 0.28);
+    color: var(--emerald-dark);
+  }
+
+  .wallet-focus-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .wallet-focus-chip {
+    padding: 9px 13px;
+    font-size: 13.5px;
+  }
+
+  .wallet-focus-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  .wallet-focus-footer .btn {
     flex: 1;
     justify-content: center;
+    padding: 11px 14px;
+  }
+
+  .wallet-focus-footer .icon-btn {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+  }
+}
+
+@keyframes walletCardPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -3274,6 +3482,30 @@ code {
 
   .catalog-card {
     padding: 16px 14px;
+    gap: 12px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .catalog-highlights {
+    margin-bottom: 0;
+  }
+
+  .catalog-rates {
+    display: none;
+  }
+
+  .catalog-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-actions .btn-outline {
+    display: none;
+  }
+
+  .catalog-actions .btn {
+    justify-content: center;
+    padding: 10px 14px;
   }
 
   .modal-backdrop {

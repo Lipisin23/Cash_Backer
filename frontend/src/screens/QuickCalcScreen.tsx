@@ -7,7 +7,6 @@ import {
 } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -27,7 +26,7 @@ import {
   normalizeSearchText,
   type MerchantPreset,
 } from '../data/merchants';
-import type { RecommendationItem } from '../types/api';
+import type { BetterCatalogOffer, RecommendationItem } from '../types/api';
 import {
   formatPercent,
   formatRub,
@@ -116,6 +115,17 @@ export function QuickCalcScreen({
     queryKey: ['categories'],
     queryFn: () => apiClient.getCategories(),
   });
+
+  const { data: allCards = [] } = useQuery({
+    queryKey: ['cards'],
+    queryFn: () => apiClient.getCards(),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const cardsById = useMemo(
+    () => new Map(allCards.map((c) => [c.id, c])),
+    [allCards]
+  );
 
   const normalizedAmount = useMemo(() => {
     const cleaned = amountInput.replace(/\s+/g, '').replace(',', '.');
@@ -292,10 +302,31 @@ export function QuickCalcScreen({
     return recommendation.all_results.filter((item) => Number(item.cashback_rub) <= 0);
   }, [recommendation]);
 
+  const betterOffer =
+    Number(committedAmount) > 0
+      ? recommendation?.better_catalog_offer ?? null
+      : null;
+
+  type TopSlide =
+    | { kind: 'rec'; item: RecommendationItem }
+    | { kind: 'offer'; offer: BetterCatalogOffer };
+
+  const topSlides: TopSlide[] = useMemo(() => {
+    const slides: TopSlide[] = positiveResults.map((item) => ({
+      kind: 'rec',
+      item,
+    }));
+    if (betterOffer) {
+      const insertAt = slides.length > 0 ? 1 : 0;
+      slides.splice(insertAt, 0, { kind: 'offer', offer: betterOffer });
+    }
+    return slides;
+  }, [positiveResults, betterOffer]);
+
   const scrollToSlide = (index: number) => {
     const track = carouselRef.current;
     if (!track) return;
-    const bounded = Math.max(0, Math.min(index, positiveResults.length - 1));
+    const bounded = Math.max(0, Math.min(index, topSlides.length - 1));
     const child = track.children[bounded] as HTMLElement | undefined;
     if (child) {
       programmaticTargetRef.current = bounded;
@@ -382,13 +413,21 @@ export function QuickCalcScreen({
           </div>
           <h3 className="rec-card-name">{item.card_name}</h3>
         </div>
-        <CardCover
-          slug={item.card_slug}
-          bankSlug={item.bank_slug}
-          cardName={item.card_name}
-          bankName={item.bank_name}
-          size="sm"
-        />
+        <button
+          type="button"
+          className="rec-card-cover-btn"
+          onClick={() => onOpenCard(item.card_id)}
+          aria-label={`Открыть условия карты ${item.card_name}`}
+          title="Условия карты"
+        >
+          <CardCover
+            slug={item.card_slug}
+            bankSlug={item.bank_slug}
+            cardName={item.card_name}
+            bankName={item.bank_name}
+            size="sm"
+          />
+        </button>
       </div>
 
       <div className="rec-payout">
@@ -434,6 +473,100 @@ export function QuickCalcScreen({
       </div>
     </article>
   );
+
+  const renderOfferCard = (offer: BetterCatalogOffer) => {
+    const matchedCard = cardsById.get(offer.card_id);
+    const applyHref = sanitizeHttpUrl(offer.apply_url);
+    const hasTopCards = positiveResults.length > 0;
+
+    return (
+      <article
+        key={`offer-${offer.card_id}`}
+        className="rec-card rec-card-offer"
+      >
+        <div className="rec-card-top">
+          <span className="rank-badge rank-offer">
+            <Sparkles size={12} /> Рекомендация
+          </span>
+          {hasTopCards && Number(offer.delta_rub) > 0 && (
+            <div className="rec-badges">
+              <span className="badge badge-offer-delta">
+                Выгоднее на +{formatRub(offer.delta_rub)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="rec-card-identity">
+          <div className="rec-card-identity-text">
+            <div className="bank-pill">
+              <BankLogo
+                bankSlug={matchedCard?.bank.slug}
+                bankName={offer.bank_name}
+                accentColor={matchedCard?.bank.accent_color}
+                size={18}
+              />
+              {offer.bank_name}
+            </div>
+            <h3 className="rec-card-name">{offer.card_name}</h3>
+          </div>
+          <button
+            type="button"
+            className="rec-card-cover-btn"
+            onClick={() => onOpenCard(offer.card_id)}
+            aria-label={`Открыть условия карты ${offer.card_name}`}
+            title="Условия карты"
+          >
+            <CardCover
+              slug={matchedCard?.slug}
+              bankSlug={matchedCard?.bank.slug}
+              cardName={offer.card_name}
+              bankName={offer.bank_name}
+              size="sm"
+            />
+          </button>
+        </div>
+
+        <div className="rec-payout">
+          <div className="payout-amount">+{formatRub(offer.cashback_rub)}</div>
+          <div className="payout-rate">
+            {formatPercent(offer.applied_rate_percent)} ·{' '}
+            {matchedCard
+              ? matchedCard.is_cash_rub
+                ? 'рублями'
+                : matchedCard.reward_label
+              : 'из каталога'}
+          </div>
+        </div>
+
+        <p className="rec-explanation">
+          {hasTopCards
+            ? `Вернёт на ${formatRub(offer.delta_rub)} больше лучшей вашей карты в этой категории`
+            : 'Подойдёт для этой покупки - доступна в каталоге'}
+        </p>
+
+        <div className="rec-card-actions">
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => onOpenCard(offer.card_id)}
+          >
+            Условия карты
+          </button>
+          {applyHref && (
+            <a
+              className="btn btn-primary btn-sm"
+              href={applyHref}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Оформить <ExternalLink size={13} />
+            </a>
+          )}
+        </div>
+      </article>
+    );
+  };
 
   return (
     <div className={`screen-stack calc-stack ${isResultsFirst ? 'is-results-first' : ''}`}>
@@ -699,10 +832,10 @@ export function QuickCalcScreen({
             </span>
             {isFetching && <span className="updating-pill">Обновление...</span>}
           </h2>
-          {recommendation && positiveResults.length > 1 && (
+          {recommendation && topSlides.length > 1 && (
             <div className="carousel-controls">
               <span className="carousel-counter">
-                {activeSlide + 1} / {positiveResults.length}
+                {activeSlide + 1} / {topSlides.length}
               </span>
               <button
                 type="button"
@@ -717,7 +850,7 @@ export function QuickCalcScreen({
                 type="button"
                 className="carousel-nav-btn"
                 onClick={() => scrollToSlide(activeSlide + 1)}
-                disabled={activeSlide >= positiveResults.length - 1}
+                disabled={activeSlide >= topSlides.length - 1}
                 aria-label="Следующая карта"
               >
                 <ChevronRight size={16} />
@@ -758,28 +891,40 @@ export function QuickCalcScreen({
           recommendation &&
           recommendation.all_results.length > 0 && (
             <div className={`results-stage ${isFetching ? 'is-fetching' : ''}`}>
-              {positiveResults.length > 0 ? (
+              {topSlides.length > 0 ? (
                 <>
                   <div
                     ref={carouselRef}
                     className={`rec-carousel-track ${
-                      positiveResults.length === 1 ? 'is-single' : ''
+                      topSlides.length === 1 ? 'is-single' : ''
                     }`}
                     onScroll={handleCarouselScroll}
                   >
-                    {positiveResults.map(renderRecCard)}
+                    {topSlides.map((slide) =>
+                      slide.kind === 'rec'
+                        ? renderRecCard(slide.item)
+                        : renderOfferCard(slide.offer)
+                    )}
                   </div>
 
-                  {positiveResults.length > 1 && (
+                  {topSlides.length > 1 && (
                     <div className="carousel-footer">
                       <div className="carousel-dots" role="tablist" aria-label="Карты топа">
-                        {positiveResults.map((item, idx) => (
+                        {topSlides.map((slide, idx) => (
                           <button
-                            key={item.card_id}
+                            key={
+                              slide.kind === 'rec'
+                                ? slide.item.card_id
+                                : `offer-${slide.offer.card_id}`
+                            }
                             type="button"
                             role="tab"
                             aria-selected={idx === activeSlide}
-                            aria-label={`${idx + 1} место: ${item.card_name}`}
+                            aria-label={
+                              slide.kind === 'rec'
+                                ? `${idx + 1} место: ${slide.item.card_name}`
+                                : `Рекомендация: ${slide.offer.card_name}`
+                            }
                             className={`carousel-dot ${idx === activeSlide ? 'active' : ''}`}
                             onClick={() => scrollToSlide(idx)}
                           />
@@ -810,84 +955,13 @@ export function QuickCalcScreen({
                     <ChevronDown size={16} className="show-all-chevron" />
                   </button>
 
-                  {(showZeroCards || positiveResults.length === 0) && (
+                  {(showZeroCards || topSlides.length === 0) && (
                     <div className="top3-grid extra-grid">
                       {zeroResults.map(renderRecCard)}
                     </div>
                   )}
                 </div>
               )}
-            </div>
-          )}
-
-        {/* Предложение оформить более выгодную карту из каталога */}
-        {Number(committedAmount) > 0 &&
-          recommendation?.better_catalog_offer && (
-            <div className="upsell-banner">
-              <div className="upsell-left">
-                <CardCover
-                  cardName={recommendation.better_catalog_offer.card_name}
-                  bankName={recommendation.better_catalog_offer.bank_name}
-                  size="sm"
-                />
-                <div className="upsell-body">
-                  <div className="upsell-eyebrow">
-                    <Sparkles size={12} />{' '}
-                    {recommendation.top_3.length > 0
-                      ? 'Есть карта выгоднее'
-                      : 'Подойдёт для этой покупки'}
-                  </div>
-                  <div className="upsell-main">
-                    <strong>{recommendation.better_catalog_offer.card_name}</strong>{' '}
-                    <span className="upsell-bank">
-                      ({recommendation.better_catalog_offer.bank_name})
-                    </span>{' '}
-                    -{' '}
-                    {recommendation.top_3.length > 0 ? (
-                      <>
-                        вернёт на{' '}
-                        <span className="upsell-highlight">
-                          {formatRub(recommendation.better_catalog_offer.delta_rub)}
-                        </span>{' '}
-                        больше (итого{' '}
-                        <strong>
-                          +{formatRub(recommendation.better_catalog_offer.cashback_rub)}
-                        </strong>
-                        )
-                      </>
-                    ) : (
-                      <>
-                        начислит{' '}
-                        <span className="upsell-highlight">
-                          +{formatRub(recommendation.better_catalog_offer.cashback_rub)}
-                        </span>{' '}
-                        за эту покупку
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div className="upsell-actions">
-                <button
-                  type="button"
-                  className="btn btn-ghost-light btn-sm"
-                  onClick={() =>
-                    onOpenCard(recommendation.better_catalog_offer!.card_id)
-                  }
-                >
-                  Условия <ArrowUpRight size={14} />
-                </button>
-                {sanitizeHttpUrl(recommendation.better_catalog_offer.apply_url) && (
-                  <a
-                    className="btn btn-emerald btn-sm"
-                    href={sanitizeHttpUrl(recommendation.better_catalog_offer.apply_url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Оформить карту <ExternalLink size={14} />
-                  </a>
-                )}
-              </div>
             </div>
           )}
       </section>

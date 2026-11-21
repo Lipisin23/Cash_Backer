@@ -135,7 +135,15 @@ export function CatalogScreen({
             {filteredCards.map((card) => {
               const inWallet = userCardIds.has(card.id);
               return (
-                <article key={card.id} className="catalog-card">
+                <article
+                  key={card.id}
+                  className="catalog-card"
+                  onClick={() => {
+                    if (window.matchMedia('(max-width: 600px)').matches) {
+                      onOpenCard(card.id);
+                    }
+                  }}
+                >
                   <div>
                     <div className="catalog-cover-row">
                       <CardCover
@@ -175,7 +183,10 @@ export function CatalogScreen({
                     </div>
                   </div>
 
-                  <div className="catalog-actions">
+                  <div
+                    className="catalog-actions"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
