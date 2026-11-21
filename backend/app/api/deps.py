@@ -1,11 +1,11 @@
-from fastapi import Cookie, Depends, Header, HTTPException, Response
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from fastapi import Cookie, Depends, HTTPException, Response
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
-from app.models import User, UserSession
+from app.core.security import hash_session_token
+from app.models import User, UserSession, utc_now
 
 
 def set_session_cookie(response: Response, token: str) -> None:
@@ -15,43 +15,33 @@ def set_session_cookie(response: Response, token: str) -> None:
         httponly=True,
         secure=settings.session_cookie_secure,
         samesite="lax",
-        max_age=60 * 60 * 24 * 30,
+        max_age=settings.session_ttl_days * 24 * 60 * 60,
+        path="/",
     )
 
 
-def _find_user_by_token(db: Session, token: str) -> User | None:
-    user = db.scalar(
-        select(User).join(UserSession).where(UserSession.token == token)
+def _find_user_by_token(db: Session, raw_token: str) -> User | None:
+    token_hash = hash_session_token(raw_token)
+    now = utc_now()
+    session_row = db.scalar(
+        select(UserSession).where(UserSession.token == token_hash)
     )
-    if user is not None:
-        return user
-    return db.scalar(select(User).where(User.session_token == token))
+    if session_row is None:
+        return None
+    if session_row.expires_at <= now:
+        db.execute(delete(UserSession).where(UserSession.id == session_row.id))
+        db.commit()
+        return None
+    return db.scalar(select(User).where(User.id == session_row.user_id))
 
 
 def current_user(
     db: Session = Depends(get_db),
     session_token: str | None = Cookie(default=None),
-    x_session_token: str | None = Header(default=None),
 ) -> User | None:
-    if session_token:
-        user = _find_user_by_token(db, session_token)
-        if user is not None:
-            return user
-    if not x_session_token:
+    if not session_token:
         return None
-    user = _find_user_by_token(db, x_session_token)
-    if user is None:
-        user = User(session_token=x_session_token)
-        db.add(user)
-        try:
-            db.flush()
-            db.add(UserSession(user_id=user.id, token=x_session_token))
-            db.commit()
-            db.refresh(user)
-        except IntegrityError:
-            db.rollback()
-            user = _find_user_by_token(db, x_session_token)
-    return user
+    return _find_user_by_token(db, session_token)
 
 
 def require_user(user: User | None = Depends(current_user)) -> User:

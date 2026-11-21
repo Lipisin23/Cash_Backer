@@ -44,3 +44,16 @@ export function formatPeriodRu(periodYm: string | undefined): string {
   const monthName = MONTHS_RU[monthIdx];
   return monthName ? `${monthName} ${year}` : periodYm;
 }
+
+export function sanitizeHttpUrl(rawUrl: string | null | undefined): string {
+  if (!rawUrl) return '';
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}

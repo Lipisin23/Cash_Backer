@@ -26,6 +26,7 @@ export function App() {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
 
   const { data: account = null, isLoading: isAuthLoading } = useQuery({
     queryKey: ['auth-me'],
@@ -49,8 +50,9 @@ export function App() {
   });
 
   const deleteAccountMutation = useMutation({
-    mutationFn: () => apiClient.deleteAccount(),
+    mutationFn: (password: string) => apiClient.deleteAccount(password),
     onSuccess: () => {
+      setDeletePassword('');
       setShowDeleteAccountModal(false);
       queryClient.setQueryData(['auth-me'], null);
       queryClient.invalidateQueries({ queryKey: ['my-cards'] });
@@ -158,6 +160,7 @@ export function App() {
                   className="icon-btn icon-btn-danger"
                   onClick={() => {
                     deleteAccountMutation.reset();
+                    setDeletePassword('');
                     setShowDeleteAccountModal(true);
                   }}
                   title="Удалить аккаунт"
@@ -246,11 +249,34 @@ export function App() {
               </button>
             </div>
 
-            <div className="modal-body">
+            <form
+              className="modal-body"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (deletePassword && !deleteAccountMutation.isPending) {
+                  deleteAccountMutation.mutate(deletePassword);
+                }
+              }}
+            >
               <p className="delete-account-warning">
                 Аккаунт, все добавленные карты, выбранные категории, лимиты и
-                история покупок будут удалены безвозвратно.
+                история покупок будут удалены безвозвратно. Для подтверждения
+                введите текущий пароль.
               </p>
+
+              <label className="field-group">
+                <span className="field-label">Текущий пароль</span>
+                <input
+                  type="password"
+                  className="text-input"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Введите пароль"
+                  autoComplete="current-password"
+                  required
+                  disabled={deleteAccountMutation.isPending}
+                />
+              </label>
 
               {deleteAccountMutation.isError && (
                 <div className="state-box state-error">
@@ -264,15 +290,17 @@ export function App() {
                   type="button"
                   className="btn btn-outline"
                   disabled={deleteAccountMutation.isPending}
-                  onClick={() => setShowDeleteAccountModal(false)}
+                  onClick={() => {
+                    setDeletePassword('');
+                    setShowDeleteAccountModal(false);
+                  }}
                 >
                   Отмена
                 </button>
                 <button
-                  type="button"
+                  type="submit"
                   className="btn btn-danger"
-                  disabled={deleteAccountMutation.isPending}
-                  onClick={() => deleteAccountMutation.mutate()}
+                  disabled={!deletePassword || deleteAccountMutation.isPending}
                 >
                   <Trash2 size={15} />{' '}
                   {deleteAccountMutation.isPending
@@ -280,7 +308,7 @@ export function App() {
                     : 'Да, удалить аккаунт'}
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}

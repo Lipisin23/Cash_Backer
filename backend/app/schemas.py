@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class BankOut(BaseModel):
@@ -117,13 +117,13 @@ class RecommendationOut(BaseModel):
 
 
 class MyCardCreate(BaseModel):
-    card_id: str
+    card_id: str = Field(min_length=1, max_length=80)
     custom_label: str | None = Field(default=None, max_length=200)
-    selected_category_codes: list[str] = Field(default_factory=list)
+    selected_category_codes: list[str] = Field(default_factory=list, max_length=20)
 
 
 class MyCardCategoriesPatch(BaseModel):
-    selected_category_codes: list[str] = Field(default_factory=list)
+    selected_category_codes: list[str] = Field(default_factory=list, max_length=20)
 
 
 class LimitPatch(BaseModel):
@@ -141,10 +141,10 @@ class UserCardOut(BaseModel):
 
 
 class PurchaseStatCreate(BaseModel):
-    card_id: str
+    card_id: str = Field(min_length=1, max_length=80)
     category_code: str = Field(min_length=1, max_length=80)
     amount_rub: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    cashback_rub: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    cashback_rub: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
 
 
 class PurchaseStatEntryOut(BaseModel):
@@ -168,12 +168,16 @@ class MonthlyStatsOut(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=320)
+    email: EmailStr = Field(max_length=320)
     password: str = Field(min_length=8, max_length=128)
 
 
 class LoginRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=320)
+    email: EmailStr = Field(max_length=320)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class DeleteAccountRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -181,4 +185,3 @@ class AccountOut(BaseModel):
     id: str
     email: str
     created_at: datetime
-    session_token: str | None = None

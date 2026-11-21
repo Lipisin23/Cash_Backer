@@ -1,7 +1,8 @@
 from datetime import date, datetime
 from decimal import Decimal
+from urllib.parse import urlparse
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Bank, Card, CashbackRule, Category, PurchaseStat, User, UserCard
@@ -59,6 +60,16 @@ def _card_top_categories(active_rules: list[CashbackRule]) -> list[TopCategoryOu
     ]
 
 
+def sanitize_http_url(raw_url: str | None) -> str:
+    if not raw_url:
+        return ""
+    cleaned = raw_url.strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
+        return cleaned
+    return ""
+
+
 def serialize_card_summary(card: Card, today: date) -> CardSummaryOut:
     active_rules = [r for r in card.rules if is_rule_active_on(r, today)]
     return CardSummaryOut(
@@ -66,7 +77,7 @@ def serialize_card_summary(card: Card, today: date) -> CardSummaryOut:
         slug=card.slug,
         name=card.name,
         bank=serialize_bank(card.bank),
-        apply_url=card.apply_url or "",
+        apply_url=sanitize_http_url(card.apply_url),
         is_active=card.is_active,
         requires_category_selection=card.requires_category_selection,
         max_selected_categories=card.max_selected_categories,
@@ -140,18 +151,26 @@ def list_user_cards(db: Session, user: User) -> list[UserCardOut]:
 def build_monthly_stats(db: Session, user: User) -> MonthlyStatsOut:
     period = date.today().strftime("%Y-%m")
     month_start = datetime.strptime(f"{period}-01", "%Y-%m-%d")
-    rows = (
+
+    purchases_count, total_spent, total_cashback = db.execute(
+        select(
+            func.count(PurchaseStat.id),
+            func.coalesce(func.sum(PurchaseStat.amount_rub), Decimal("0.00")),
+            func.coalesce(func.sum(PurchaseStat.cashback_rub), Decimal("0.00")),
+        ).where(PurchaseStat.user_id == user.id, PurchaseStat.created_at >= month_start)
+    ).one()
+
+    recent_rows = (
         db.scalars(
             select(PurchaseStat)
             .options(joinedload(PurchaseStat.card).joinedload(Card.bank))
             .where(PurchaseStat.user_id == user.id, PurchaseStat.created_at >= month_start)
             .order_by(PurchaseStat.created_at.desc(), PurchaseStat.id.desc())
+            .limit(10)
         )
         .all()
     )
     cats = {c.code: c.name for c in db.scalars(select(Category)).all()}
-    total_cashback = sum((r.cashback_rub for r in rows), Decimal("0.00"))
-    total_spent = sum((r.amount_rub for r in rows), Decimal("0.00"))
     entries = [
         PurchaseStatEntryOut(
             id=str(r.id),
@@ -164,12 +183,12 @@ def build_monthly_stats(db: Session, user: User) -> MonthlyStatsOut:
             cashback_rub=format_decimal_2(r.cashback_rub),
             created_at=r.created_at,
         )
-        for r in rows[:10]
+        for r in recent_rows
     ]
     return MonthlyStatsOut(
         period_ym=period,
-        total_cashback_rub=format_decimal_2(total_cashback),
-        total_spent_rub=format_decimal_2(total_spent),
-        purchases_count=len(rows),
+        total_cashback_rub=format_decimal_2(Decimal(total_cashback)),
+        total_spent_rub=format_decimal_2(Decimal(total_spent)),
+        purchases_count=int(purchases_count or 0),
         recent_purchases=entries,
     )

@@ -12,6 +12,7 @@ from app.schemas import (
     RecommendationRequest,
 )
 from app.services.calculation import calculate_recommendations, format_decimal_2, format_whole_rub
+from app.services.serializers import sanitize_http_url
 
 router = APIRouter()
 
@@ -60,7 +61,7 @@ def recommendations(
             valid_until=x["valid_until"],
             explanation=x["explanation"],
             reason_code=x["reason_code"],
-            apply_url=x["card"].apply_url or "",
+            apply_url=sanitize_http_url(x["card"].apply_url),
         )
         for i, x in enumerate(raw)
     ]
@@ -74,7 +75,7 @@ def recommendations(
             cashback_rub=format_whole_rub(offer["cashback"]),
             delta_rub=format_whole_rub(offer["delta"]),
             applied_rate_percent=format_decimal_2(offer["rate_percent"]),
-            apply_url=offer["card"].apply_url or "",
+            apply_url=sanitize_http_url(offer["card"].apply_url),
         )
 
     return RecommendationOut(

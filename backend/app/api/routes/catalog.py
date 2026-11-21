@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -11,6 +11,10 @@ from app.services.calculation import is_rule_active_on
 from app.services.serializers import resolve_card, serialize_card_detail, serialize_card_summary
 
 router = APIRouter()
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 @router.get("/categories", response_model=list[CategoryOut])
@@ -30,9 +34,9 @@ def categories(db: Session = Depends(get_db)):
 
 @router.get("/cards", response_model=list[CardSummaryOut])
 def cards(
-    category_code: str | None = None,
-    bank_slug: str | None = None,
-    search: str | None = None,
+    category_code: str | None = Query(default=None, max_length=80),
+    bank_slug: str | None = Query(default=None, max_length=80),
+    search: str | None = Query(default=None, max_length=100),
     db: Session = Depends(get_db),
 ):
     today = date.today()
@@ -43,14 +47,21 @@ def cards(
         .where(Card.is_active.is_(True))
     )
     if bank_slug:
-        query = query.where(Bank.slug == bank_slug)
+        query = query.where(Bank.slug == bank_slug.strip())
     if search:
-        pattern = f"%{search.strip()}%"
-        query = query.where(or_(Card.name.ilike(pattern), Bank.name.ilike(pattern)))
+        cleaned = search.strip()
+        if cleaned:
+            pattern = f"%{_escape_like(cleaned)}%"
+            query = query.where(
+                or_(
+                    Card.name.ilike(pattern, escape="\\"),
+                    Bank.name.ilike(pattern, escape="\\"),
+                )
+            )
 
     card_rows = db.scalars(query.order_by(Card.id)).unique().all()
     if category_code:
-        code_upper = category_code.upper()
+        code_upper = category_code.strip().upper()
         card_rows = [
             c
             for c in card_rows

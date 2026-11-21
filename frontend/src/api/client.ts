@@ -1,9 +1,4 @@
-import {
-  getOrCreateSessionToken,
-  mockApi,
-  rotateSessionToken,
-  setSessionToken,
-} from './mockServer';
+import { mockApi } from './mockServer';
 import type {
   Account,
   CardDetail,
@@ -17,16 +12,12 @@ import type {
 
 const USE_HTTP_API = import.meta.env.VITE_API_MODE !== 'mock';
 
-let sessionBootstrapPromise: Promise<void> | null = null;
-
-async function rawHttpRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = getOrCreateSessionToken();
+async function httpRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
     ...init,
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      'x-session-token': token,
       ...(init?.headers ?? {}),
     },
   });
@@ -45,21 +36,6 @@ async function rawHttpRequest<T>(path: string, init?: RequestInit): Promise<T> {
     return undefined as T;
   }
   return (await res.json()) as T;
-}
-
-function ensureSessionReady(): Promise<void> {
-  if (!USE_HTTP_API) return Promise.resolve();
-  if (!sessionBootstrapPromise) {
-    sessionBootstrapPromise = rawHttpRequest<UserCard[]>('/my-cards')
-      .then(() => undefined)
-      .catch(() => undefined);
-  }
-  return sessionBootstrapPromise;
-}
-
-async function httpRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  await ensureSessionReady();
-  return rawHttpRequest<T>(path, init);
 }
 
 export const apiClient = {
@@ -101,12 +77,7 @@ export const apiClient = {
   },
 
   getMyCards(): Promise<UserCard[]> {
-    if (!USE_HTTP_API) return mockApi.getMyCards();
-    const req = rawHttpRequest<UserCard[]>('/my-cards');
-    if (!sessionBootstrapPromise) {
-      sessionBootstrapPromise = req.then(() => undefined, () => undefined);
-    }
-    return req;
+    return USE_HTTP_API ? httpRequest('/my-cards') : mockApi.getMyCards();
   },
 
   addMyCard(cardId: string): Promise<UserCard[]> {
@@ -172,14 +143,8 @@ export const apiClient = {
 
   async getMe(): Promise<Account | null> {
     if (!USE_HTTP_API) return mockApi.getMe();
-    await ensureSessionReady();
-    const token = getOrCreateSessionToken();
     const res = await fetch('/api/v1/auth/me', {
       credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-session-token': token,
-      },
     });
     if (res.status === 401) {
       return null;
@@ -193,41 +158,30 @@ export const apiClient = {
 
   async register(email: string, password: string): Promise<Account> {
     if (!USE_HTTP_API) return mockApi.register(email, password);
-    const acc = await httpRequest<Account>('/auth/register', {
+    return httpRequest<Account>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    if (acc.session_token) {
-      setSessionToken(acc.session_token);
-      sessionBootstrapPromise = Promise.resolve();
-    }
-    return acc;
   },
 
   async login(email: string, password: string): Promise<Account> {
     if (!USE_HTTP_API) return mockApi.login(email, password);
-    const acc = await rawHttpRequest<Account>('/auth/login', {
+    return httpRequest<Account>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    if (acc.session_token) {
-      setSessionToken(acc.session_token);
-      sessionBootstrapPromise = Promise.resolve();
-    }
-    return acc;
   },
 
   async logout(): Promise<void> {
     if (!USE_HTTP_API) return mockApi.logout();
-    await rawHttpRequest<void>('/auth/logout', { method: 'POST' });
-    rotateSessionToken();
-    sessionBootstrapPromise = null;
+    await httpRequest<void>('/auth/logout', { method: 'POST' });
   },
 
-  async deleteAccount(): Promise<void> {
-    if (!USE_HTTP_API) return mockApi.deleteAccount();
-    await rawHttpRequest<void>('/auth/me', { method: 'DELETE' });
-    rotateSessionToken();
-    sessionBootstrapPromise = null;
+  async deleteAccount(password: string): Promise<void> {
+    if (!USE_HTTP_API) return mockApi.deleteAccount(password);
+    await httpRequest<void>('/auth/me', {
+      method: 'DELETE',
+      body: JSON.stringify({ password }),
+    });
   },
 };

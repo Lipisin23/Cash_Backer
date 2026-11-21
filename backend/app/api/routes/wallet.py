@@ -2,15 +2,48 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_user
 from app.core.db import get_db
-from app.models import User, UserCard, UserMonthlyLimit
+from app.models import Card, Category, User, UserCard, UserMonthlyLimit
 from app.schemas import LimitPatch, MyCardCategoriesPatch, MyCardCreate, UserCardOut
 from app.services.serializers import list_user_cards, resolve_card
 
 router = APIRouter()
+
+
+def _validate_selected_categories(db: Session, card: Card, raw_codes: list[str]) -> list[str]:
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_codes:
+        code = raw.strip().upper()
+        if not code:
+            continue
+        if code not in seen:
+            seen.add(code)
+            normalized.append(code)
+
+    if not normalized:
+        return []
+
+    if len(normalized) > card.max_selected_categories:
+        raise HTTPException(
+            status_code=422,
+            detail=f"too many selected categories (max {card.max_selected_categories})",
+        )
+
+    valid_codes = set(
+        db.scalars(select(Category.code).where(Category.code.in_(normalized))).all()
+    )
+    unknown = [c for c in normalized if c not in valid_codes]
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail=f"unknown category code: {unknown[0]}",
+        )
+    return normalized
 
 
 @router.get("/my-cards", response_model=list[UserCardOut])
@@ -27,9 +60,10 @@ def add_my_card(
     c = resolve_card(db, payload.card_id)
     if not c:
         raise HTTPException(404, "card not found")
+    selected = _validate_selected_categories(db, c, payload.selected_category_codes)
+
     existing = db.scalar(select(UserCard).where(UserCard.user_id == user.id, UserCard.card_id == c.id))
     if not existing:
-        selected = list(payload.selected_category_codes)
         row = UserCard(
             user_id=user.id,
             card_id=c.id,
@@ -37,7 +71,10 @@ def add_my_card(
             selected_category_codes=selected,
         )
         db.add(row)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
     return list_user_cards(db, user)
 
 
@@ -83,7 +120,9 @@ def update_my_card_categories(
     )
     if not row:
         raise HTTPException(404, "my card not found")
-    row.selected_category_codes = list(payload.selected_category_codes)
+    row.selected_category_codes = _validate_selected_categories(
+        db, row.card, payload.selected_category_codes
+    )
     db.commit()
     return list_user_cards(db, user)
 

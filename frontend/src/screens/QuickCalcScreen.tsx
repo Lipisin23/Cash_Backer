@@ -18,7 +18,7 @@ import { apiClient } from '../api/client';
 import { CardCover } from '../components/CardCover';
 import { CategoryIcon } from '../components/CategoryIcon';
 import type { RecommendationItem } from '../types/api';
-import { formatDateRu, formatPercent, formatRub } from '../utils/format';
+import { formatDateRu, formatPercent, formatRub, sanitizeHttpUrl } from '../utils/format';
 
 interface QuickCalcScreenProps {
   onOpenCard: (cardId: string) => void;
@@ -453,14 +453,16 @@ export function QuickCalcScreen({
                 >
                   Условия <ArrowUpRight size={14} />
                 </button>
-                <a
-                  className="btn btn-emerald btn-sm"
-                  href={recommendation.better_catalog_offer.apply_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Оформить карту <ExternalLink size={14} />
-                </a>
+                {sanitizeHttpUrl(recommendation.better_catalog_offer.apply_url) && (
+                  <a
+                    className="btn btn-emerald btn-sm"
+                    href={sanitizeHttpUrl(recommendation.better_catalog_offer.apply_url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Оформить карту <ExternalLink size={14} />
+                  </a>
+                )}
               </div>
             </div>
           )}

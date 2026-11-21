@@ -23,7 +23,6 @@ import type {
 } from '../types/api';
 
 const STORAGE_KEYS = {
-  SESSION_TOKEN: 'sovetnik_session_token',
   USER_CARDS: 'sovetnik_user_cards_v3',
   STATS: 'sovetnik_stats_v3',
   ACCOUNT_EMAIL: 'sovetnik_account_email',
@@ -48,25 +47,6 @@ function getCurrentDateIso(): string {
 
 function getCurrentPeriodYm(): string {
   return getCurrentDateIso().slice(0, 7);
-}
-
-export function getOrCreateSessionToken(): string {
-  let token = localStorage.getItem(STORAGE_KEYS.SESSION_TOKEN);
-  if (!token) {
-    token = `anon_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
-    localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, token);
-  }
-  return token;
-}
-
-export function rotateSessionToken(): string {
-  const token = `anon_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
-  localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, token);
-  return token;
-}
-
-export function setSessionToken(token: string): void {
-  localStorage.setItem(STORAGE_KEYS.SESSION_TOKEN, token);
 }
 
 /** Parse decimal string like "2500.50" into integer kopeks (cents) without float error. */
@@ -435,7 +415,6 @@ export const mockApi = {
   },
 
   async getMyCards(): Promise<UserCard[]> {
-    getOrCreateSessionToken();
     const today = getCurrentDateIso();
     const stored = loadStoredUserCards();
     return stored
@@ -456,7 +435,6 @@ export const mockApi = {
   },
 
   async addMyCard(cardId: string): Promise<UserCard[]> {
-    getOrCreateSessionToken();
     const stored = loadStoredUserCards();
     if (!stored.some((uc) => uc.card_id === cardId)) {
       const seed = SEED_CARDS.find((c) => c.id === cardId);
@@ -669,13 +647,11 @@ export const mockApi = {
 
   async logout(): Promise<void> {
     localStorage.removeItem(STORAGE_KEYS.ACCOUNT_EMAIL);
-    rotateSessionToken();
   },
 
-  async deleteAccount(): Promise<void> {
+  async deleteAccount(_password: string): Promise<void> {
     localStorage.removeItem(STORAGE_KEYS.ACCOUNT_EMAIL);
     localStorage.removeItem(STORAGE_KEYS.USER_CARDS);
     localStorage.removeItem(STORAGE_KEYS.STATS);
-    rotateSessionToken();
   },
 };

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { CardCover } from './CardCover';
-import { formatDateRu, formatPercent, formatRub } from '../utils/format';
+import { formatDateRu, formatPercent, formatRub, sanitizeHttpUrl } from '../utils/format';
 
 interface CardDetailModalProps {
   cardId: string;
@@ -188,14 +188,16 @@ export function CardDetailModal({
                 )}
               </button>
 
-              <a
-                className="btn btn-outline"
-                href={card.apply_url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Перейти к оформлению <ExternalLink size={15} />
-              </a>
+              {sanitizeHttpUrl(card.apply_url) && (
+                <a
+                  className="btn btn-outline"
+                  href={sanitizeHttpUrl(card.apply_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Перейти к оформлению <ExternalLink size={15} />
+                </a>
+              )}
 
               {isUserCard && (
                 <span className="in-wallet-tag">
