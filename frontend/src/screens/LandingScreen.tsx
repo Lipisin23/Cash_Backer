@@ -1,11 +1,14 @@
 import type { CSSProperties } from 'react';
-import { Calculator, CreditCard, LogIn, ShieldCheck, UserPlus } from 'lucide-react';
+import { Calculator, CreditCard, LogIn, LogOut, ShieldCheck, User, UserPlus, Wallet } from 'lucide-react';
 import { CardCover } from '../components/CardCover';
 
 interface LandingScreenProps {
+  accountEmail?: string | null;
   onLogin: () => void;
   onRegister: () => void;
-  onGuestExplore: () => void;
+  onOpenApp: () => void;
+  onOpenMyCards: () => void;
+  onLogout: () => void;
 }
 
 const SHOWCASE_CARDS = [
@@ -21,7 +24,14 @@ const SHOWCASE_CARDS = [
   { slug: 'mts-dengi', bankSlug: 'mts', cardName: 'МТС Деньги', bankName: 'МТС Банк' },
 ] as const;
 
-export function LandingScreen({ onLogin, onRegister, onGuestExplore }: LandingScreenProps) {
+export function LandingScreen({
+  accountEmail,
+  onLogin,
+  onRegister,
+  onOpenApp,
+  onOpenMyCards,
+  onLogout,
+}: LandingScreenProps) {
   const angleStep = 360 / SHOWCASE_CARDS.length;
 
   return (
@@ -39,6 +49,14 @@ export function LandingScreen({ onLogin, onRegister, onGuestExplore }: LandingSc
               <div className="brand-sub">Умный выбор карты для покупки</div>
             </div>
           </div>
+          {accountEmail && (
+            <div className="landing-header-actions">
+              <span className="account-pill" title={accountEmail}>
+                <User size={14} />
+                <span className="account-email">{accountEmail}</span>
+              </span>
+            </div>
+          )}
         </div>
       </header>
 
@@ -56,33 +74,48 @@ export function LandingScreen({ onLogin, onRegister, onGuestExplore }: LandingSc
             </p>
 
             <div className="landing-actions">
-              <button type="button" className="btn btn-primary landing-cta" onClick={onLogin}>
-                <LogIn size={17} />
-                Войти
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline landing-cta landing-cta-secondary"
-                onClick={onRegister}
-              >
-                <UserPlus size={17} />
-                Зарегистрироваться
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost landing-cta landing-cta-guest"
-                onClick={onGuestExplore}
-              >
-                <Calculator size={17} />
-                Рассчитать без входа
-              </button>
+              {accountEmail ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary landing-cta"
+                    onClick={onOpenMyCards}
+                  >
+                    <Wallet size={17} />
+                    Мои карты
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline landing-cta landing-cta-secondary"
+                    onClick={onLogout}
+                  >
+                    <LogOut size={17} />
+                    Выйти
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn btn-primary landing-cta" onClick={onLogin}>
+                    <LogIn size={17} />
+                    Войти
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline landing-cta landing-cta-secondary"
+                    onClick={onRegister}
+                  >
+                    <UserPlus size={17} />
+                    Зарегистрироваться
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="landing-visual" aria-hidden="true">
+          <div className="landing-visual">
             <div className="landing-showcase">
-              <div className="landing-wheel-halo" />
-              <div className="landing-wheel">
+              <div className="landing-wheel-halo" aria-hidden="true" />
+              <div className="landing-wheel" aria-hidden="true">
                 {SHOWCASE_CARDS.map((card, index) => (
                   <div
                     key={card.slug}
@@ -101,9 +134,14 @@ export function LandingScreen({ onLogin, onRegister, onGuestExplore }: LandingSc
                   </div>
                 ))}
               </div>
-              <div className="landing-wheel-center">
-                <img src="/logo.svg" alt="Кэшбекер" />
-              </div>
+              <button
+                type="button"
+                className="landing-wheel-cta"
+                onClick={onOpenApp}
+              >
+                <Calculator size={20} />
+                <span>{accountEmail ? 'Открыть калькулятор' : 'Рассчитать без входа'}</span>
+              </button>
             </div>
           </div>
         </section>

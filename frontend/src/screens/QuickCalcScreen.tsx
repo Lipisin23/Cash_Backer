@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   keepPreviousData,
   useMutation,
@@ -10,6 +10,8 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Search,
   Sparkles,
@@ -27,7 +29,6 @@ import {
 } from '../data/merchants';
 import type { RecommendationItem } from '../types/api';
 import {
-  formatDateRu,
   formatPercent,
   formatRub,
   sanitizeHttpUrl,
@@ -45,37 +46,17 @@ const AMOUNT_PRESETS = ['500', '2500', '5000', '10000'];
 
 function formatTopHeading(
   count: number,
-  expanded: boolean,
   scope: 'my_cards' | 'all'
 ): string {
-  if (scope === 'all') {
-    if (count <= 0) {
-      return 'Карты каталога для оплаты';
-    }
-    if (expanded && count > 3) {
-      return `Все карты каталога (${count})`;
-    }
-    if (count === 1) {
-      return 'Лучшая карта каталога';
-    }
-    if (count === 2) {
-      return '2 лучшие карты каталога';
-    }
-    return 'Топ-3 карты каталога';
-  }
   if (count <= 0) {
-    return 'Ваши карты для оплаты';
-  }
-  if (expanded && count > 3) {
-    return `Все ваши карты (${count})`;
+    return scope === 'all' ? 'Карты каталога для оплаты' : 'Ваши карты для оплаты';
   }
   if (count === 1) {
-    return 'Лучшая карта для оплаты';
+    return scope === 'all' ? 'Лучшая карта каталога' : 'Лучшая карта для оплаты';
   }
-  if (count === 2) {
-    return '2 лучшие карты';
-  }
-  return 'Топ-3 карты для оплаты';
+  return scope === 'all'
+    ? `Топ карт каталога с кэшбэком (${count})`
+    : `Ваши карты с кэшбэком (${count})`;
 }
 
 export function QuickCalcScreen({
@@ -92,8 +73,18 @@ export function QuickCalcScreen({
   const [selectedMerchant, setSelectedMerchant] = useState<MerchantPreset | null>(null);
   const merchantSearchRef = useRef<HTMLDivElement>(null);
   const [amountInput, setAmountInput] = useState<string>('');
-  const [showAllResults, setShowAllResults] = useState<boolean>(false);
+  const [committedAmount, setCommittedAmount] = useState<string>('0.00');
+  const [showZeroCards, setShowZeroCards] = useState<boolean>(false);
+  const [activeSlide, setActiveSlide] = useState<number>(0);
   const [paidFeedback, setPaidFeedback] = useState<string | null>(null);
+
+  const calcPanelRef = useRef<HTMLElement>(null);
+  const resultsSectionRef = useRef<HTMLElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const prevResultsFirstRef = useRef<boolean>(false);
+  const lastPanelTopRef = useRef<number | null>(null);
+  const programmaticTargetRef = useRef<number | null>(null);
+  const scrollResetTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!merchantDropdownOpen) return;
@@ -134,28 +125,111 @@ export function QuickCalcScreen({
     return cleaned.endsWith('.') ? cleaned.slice(0, -1) : cleaned;
   }, [amountInput]);
 
+  useEffect(() => {
+    if (Number(normalizedAmount) <= 0) {
+      setCommittedAmount('0.00');
+      return;
+    }
+    if (normalizedAmount === committedAmount) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (calcPanelRef.current) {
+        lastPanelTopRef.current = calcPanelRef.current.getBoundingClientRect().top;
+      }
+      setCommittedAmount(normalizedAmount);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [normalizedAmount, committedAmount]);
+
+  const commitAmountNow = (nextAmount: string) => {
+    if (calcPanelRef.current) {
+      lastPanelTopRef.current = calcPanelRef.current.getBoundingClientRect().top;
+    }
+    setCommittedAmount(Number(nextAmount) > 0 ? nextAmount : '0.00');
+  };
+
   const {
     data: recommendation,
     isFetching,
     error,
   } = useQuery({
-    queryKey: ['recommendations', selectedCategory, normalizedAmount, effectiveScope],
+    queryKey: ['recommendations', selectedCategory, committedAmount, effectiveScope],
     queryFn: () =>
       apiClient.getRecommendations({
         category_code: selectedCategory,
-        amount_rub: normalizedAmount,
+        amount_rub: committedAmount,
         scope: effectiveScope,
       }),
-    enabled: Number(normalizedAmount) > 0,
+    enabled: Number(committedAmount) > 0,
     placeholderData: keepPreviousData,
   });
+
+  const isResultsFirst =
+    Number(committedAmount) > 0 && Boolean(recommendation || error);
+
+  useLayoutEffect(() => {
+    const prev = prevResultsFirstRef.current;
+    prevResultsFirstRef.current = isResultsFirst;
+    if (prev === isResultsFirst) return;
+
+    const panel = calcPanelRef.current;
+    const oldTop = lastPanelTopRef.current;
+    if (panel && oldTop !== null && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const newTop = panel.getBoundingClientRect().top;
+      const deltaY = oldTop - newTop;
+      if (Math.abs(deltaY) > 4) {
+        panel.animate(
+          [
+            { transform: `translateY(${deltaY}px)` },
+            { transform: 'translateY(0)' },
+          ],
+          { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+      }
+    }
+
+    if (
+      isResultsFirst &&
+      resultsSectionRef.current &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      resultsSectionRef.current.animate(
+        [
+          { opacity: 0, transform: 'translateY(-18px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      if (window.scrollY > 40) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  }, [isResultsFirst]);
+
+  useEffect(() => {
+    programmaticTargetRef.current = null;
+    setActiveSlide(0);
+    setShowZeroCards(false);
+    if (carouselRef.current) {
+      carouselRef.current.scrollTo({ left: 0, behavior: 'auto' });
+    }
+  }, [recommendation?.calculated_at, selectedCategory, committedAmount, effectiveScope]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollResetTimerRef.current !== null) {
+        window.clearTimeout(scrollResetTimerRef.current);
+      }
+    };
+  }, []);
 
   const recordMutation = useMutation({
     mutationFn: (item: RecommendationItem) =>
       apiClient.recordPurchase({
         card_id: item.card_id,
         category_code: selectedCategory,
-        amount_rub: normalizedAmount,
+        amount_rub: committedAmount,
         cashback_rub: item.cashback_rub,
       }),
     onSuccess: (_data, item) => {
@@ -208,16 +282,68 @@ export function QuickCalcScreen({
     setActiveMerchantIdx(0);
   };
 
-  const otherResults = useMemo(() => {
+  const positiveResults = useMemo(() => {
     if (!recommendation) return [];
-    return recommendation.all_results.slice(3);
+    return recommendation.all_results.filter((item) => Number(item.cashback_rub) > 0);
   }, [recommendation]);
 
-  const displayedCount = recommendation
-    ? showAllResults
-      ? recommendation.all_results.length
-      : recommendation.top_3.length
-    : 3;
+  const zeroResults = useMemo(() => {
+    if (!recommendation) return [];
+    return recommendation.all_results.filter((item) => Number(item.cashback_rub) <= 0);
+  }, [recommendation]);
+
+  const scrollToSlide = (index: number) => {
+    const track = carouselRef.current;
+    if (!track) return;
+    const bounded = Math.max(0, Math.min(index, positiveResults.length - 1));
+    const child = track.children[bounded] as HTMLElement | undefined;
+    if (child) {
+      programmaticTargetRef.current = bounded;
+      if (scrollResetTimerRef.current !== null) {
+        window.clearTimeout(scrollResetTimerRef.current);
+      }
+      scrollResetTimerRef.current = window.setTimeout(() => {
+        programmaticTargetRef.current = null;
+      }, 450);
+      setActiveSlide(bounded);
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      const targetLeft = Math.min(child.offsetLeft - track.offsetLeft, maxScroll);
+      track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    }
+  };
+
+  const handleCarouselScroll = () => {
+    const track = carouselRef.current;
+    if (!track || track.children.length === 0) return;
+
+    if (programmaticTargetRef.current !== null) {
+      const targetIdx = programmaticTargetRef.current;
+      const targetEl = track.children[targetIdx] as HTMLElement | undefined;
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      const targetLeft = targetEl
+        ? Math.min(targetEl.offsetLeft - track.offsetLeft, maxScroll)
+        : 0;
+      if (Math.abs(track.scrollLeft - targetLeft) < 6) {
+        programmaticTargetRef.current = null;
+      }
+      return;
+    }
+
+    const scrollLeft = track.scrollLeft;
+    let closestIdx = 0;
+    let minDiff = Infinity;
+    for (let i = 0; i < track.children.length; i++) {
+      const child = track.children[i] as HTMLElement;
+      const diff = Math.abs(child.offsetLeft - track.offsetLeft - scrollLeft);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closestIdx = i;
+      }
+    }
+    if (closestIdx !== activeSlide) {
+      setActiveSlide(closestIdx);
+    }
+  };
 
   const renderRecCard = (item: RecommendationItem) => (
     <article
@@ -275,22 +401,6 @@ export function QuickCalcScreen({
 
       <p className="rec-explanation">{item.explanation}</p>
 
-      <div className="rec-limits-row">
-        <span>
-          Остаток лимита:{' '}
-          <strong>
-            {item.remaining_limit_rub === null
-              ? 'без лимита'
-              : formatRub(item.remaining_limit_rub)}
-          </strong>
-        </span>
-        <span>
-          {item.valid_until
-            ? `до ${formatDateRu(item.valid_until)}`
-            : 'Бессрочно'}
-        </span>
-      </div>
-
       <div className="rec-card-actions">
         <button
           type="button"
@@ -326,9 +436,9 @@ export function QuickCalcScreen({
   );
 
   return (
-    <div className="screen-stack">
-      {/* Экран 1: Быстрый расчёт «у кассы за 3-5 секунд» */}
-      <section className="panel calc-panel">
+    <div className={`screen-stack calc-stack ${isResultsFirst ? 'is-results-first' : ''}`}>
+      {/* Экран 1: Фильтры расчёта (при вводе суммы плавно уезжают под результаты) */}
+      <section ref={calcPanelRef} className="panel calc-panel">
         <div className="panel-head">
           <div>
             <h1 className="section-title">Какую карту достать на кассе?</h1>
@@ -529,6 +639,13 @@ export function QuickCalcScreen({
                   className="amount-input"
                   value={amountInput}
                   onChange={(e) => setAmountInput(sanitizeMoneyInput(e.target.value))}
+                  onBlur={() => commitAmountNow(normalizedAmount)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                      commitAmountNow(normalizedAmount);
+                    }
+                  }}
                   placeholder="Введите сумму"
                 />
                 <span className="currency-suffix">₽</span>
@@ -545,7 +662,10 @@ export function QuickCalcScreen({
                         ? 'active'
                         : ''
                     }`}
-                    onClick={() => setAmountInput(preset)}
+                    onClick={() => {
+                      setAmountInput(preset);
+                      commitAmountNow(preset);
+                    }}
                   >
                     {formatRub(preset)}
                   </button>
@@ -571,32 +691,42 @@ export function QuickCalcScreen({
       )}
 
       {/* Экран 2: Результаты расчёта */}
-      <section className="results-section">
+      <section ref={resultsSectionRef} className="results-section">
         <div className="results-header">
           <h2 className="section-title">
-            <span key={`${displayedCount}-${showAllResults}-${effectiveScope}`} className="heading-fade">
-              {formatTopHeading(displayedCount, showAllResults, effectiveScope)}
+            <span key={`${positiveResults.length}-${effectiveScope}`} className="heading-fade">
+              {formatTopHeading(positiveResults.length, effectiveScope)}
             </span>
             {isFetching && <span className="updating-pill">Обновление...</span>}
           </h2>
-          {recommendation && otherResults.length > 0 && (
-            <button
-              type="button"
-              className={`show-all-btn ${showAllResults ? 'expanded' : ''}`}
-              onClick={() => setShowAllResults((v) => !v)}
-              aria-expanded={showAllResults}
-            >
-              <span>
-                {showAllResults
-                  ? 'Свернуть'
-                  : `Показать все (${recommendation.all_results.length})`}
+          {recommendation && positiveResults.length > 1 && (
+            <div className="carousel-controls">
+              <span className="carousel-counter">
+                {activeSlide + 1} / {positiveResults.length}
               </span>
-              <ChevronDown size={16} className="show-all-chevron" />
-            </button>
+              <button
+                type="button"
+                className="carousel-nav-btn"
+                onClick={() => scrollToSlide(activeSlide - 1)}
+                disabled={activeSlide <= 0}
+                aria-label="Предыдущая карта"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <button
+                type="button"
+                className="carousel-nav-btn"
+                onClick={() => scrollToSlide(activeSlide + 1)}
+                disabled={activeSlide >= positiveResults.length - 1}
+                aria-label="Следующая карта"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
           )}
         </div>
 
-        {Number(normalizedAmount) <= 0 && (
+        {Number(committedAmount) <= 0 && (
           <div className="state-box">
             Введите сумму покупки больше 0 ₽, чтобы рассчитать кэшбэк.
           </div>
@@ -608,9 +738,9 @@ export function QuickCalcScreen({
           </div>
         )}
 
-        {Number(normalizedAmount) > 0 &&
+        {Number(committedAmount) > 0 &&
           recommendation &&
-          recommendation.top_3.length === 0 && (
+          recommendation.all_results.length === 0 && (
             <div className="state-box">
               В разделе «Мои карты» пока пусто.{' '}
               <button
@@ -624,31 +754,74 @@ export function QuickCalcScreen({
             </div>
           )}
 
-        {Number(normalizedAmount) > 0 &&
+        {Number(committedAmount) > 0 &&
           recommendation &&
-          recommendation.top_3.length > 0 && (
+          recommendation.all_results.length > 0 && (
             <div className={`results-stage ${isFetching ? 'is-fetching' : ''}`}>
-              <div className="top3-grid">
-                {recommendation.top_3.map(renderRecCard)}
-              </div>
-
-              {otherResults.length > 0 && (
-                <div
-                  className={`extra-cards-collapse ${showAllResults ? 'open' : ''}`}
-                  aria-hidden={!showAllResults}
-                >
-                  <div className="extra-cards-collapse-inner">
-                    <div className="top3-grid extra-grid">
-                      {otherResults.map(renderRecCard)}
-                    </div>
+              {positiveResults.length > 0 ? (
+                <>
+                  <div
+                    ref={carouselRef}
+                    className={`rec-carousel-track ${
+                      positiveResults.length === 1 ? 'is-single' : ''
+                    }`}
+                    onScroll={handleCarouselScroll}
+                  >
+                    {positiveResults.map(renderRecCard)}
                   </div>
+
+                  {positiveResults.length > 1 && (
+                    <div className="carousel-footer">
+                      <div className="carousel-dots" role="tablist" aria-label="Карты топа">
+                        {positiveResults.map((item, idx) => (
+                          <button
+                            key={item.card_id}
+                            type="button"
+                            role="tab"
+                            aria-selected={idx === activeSlide}
+                            aria-label={`${idx + 1} место: ${item.card_name}`}
+                            className={`carousel-dot ${idx === activeSlide ? 'active' : ''}`}
+                            onClick={() => scrollToSlide(idx)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="state-box">
+                  По этой категории и сумме карты с положительным кэшбэком (+) не найдены.
+                </div>
+              )}
+
+              {zeroResults.length > 0 && (
+                <div className="zero-cards-wrap">
+                  <button
+                    type="button"
+                    className={`show-all-btn ${showZeroCards ? 'expanded' : ''}`}
+                    onClick={() => setShowZeroCards((v) => !v)}
+                    aria-expanded={showZeroCards}
+                  >
+                    <span>
+                      {showZeroCards
+                        ? 'Скрыть карты без кэшбэка'
+                        : `Карты с 0 ₽ (${zeroResults.length})`}
+                    </span>
+                    <ChevronDown size={16} className="show-all-chevron" />
+                  </button>
+
+                  {(showZeroCards || positiveResults.length === 0) && (
+                    <div className="top3-grid extra-grid">
+                      {zeroResults.map(renderRecCard)}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           )}
 
         {/* Предложение оформить более выгодную карту из каталога */}
-        {Number(normalizedAmount) > 0 &&
+        {Number(committedAmount) > 0 &&
           recommendation?.better_catalog_offer && (
             <div className="upsell-banner">
               <div className="upsell-left">

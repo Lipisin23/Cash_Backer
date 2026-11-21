@@ -24,7 +24,7 @@ type ActiveTab = 'calc' | 'my-cards' | 'catalog';
 export function App() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ActiveTab>('calc');
-  const [guestMode, setGuestMode] = useState(false);
+  const [viewMode, setViewMode] = useState<'auto' | 'landing' | 'app'>('auto');
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
@@ -66,7 +66,7 @@ export function App() {
   const logoutMutation = useMutation({
     mutationFn: () => apiClient.logout(),
     onSuccess: () => {
-      setGuestMode(false);
+      setViewMode('auto');
       setActiveTab('calc');
       queryClient.setQueryData(['auth-me'], null);
       queryClient.invalidateQueries({ queryKey: ['my-cards'] });
@@ -80,7 +80,7 @@ export function App() {
     onSuccess: () => {
       setDeletePassword('');
       setShowDeleteAccountModal(false);
-      setGuestMode(false);
+      setViewMode('auto');
       setActiveTab('calc');
       queryClient.setQueryData(['auth-me'], null);
       queryClient.invalidateQueries({ queryKey: ['my-cards'] });
@@ -134,22 +134,36 @@ export function App() {
     );
   }
 
+  const showLanding = viewMode === 'landing' || (viewMode === 'auto' && !account);
+
   return (
     <>
-      {!account && !guestMode ? (
+      {showLanding ? (
         <LandingScreen
+          accountEmail={account?.email ?? null}
           onLogin={() => setAuthModalMode('login')}
           onRegister={() => setAuthModalMode('register')}
-          onGuestExplore={() => {
-            setGuestMode(true);
+          onOpenApp={() => {
+            setViewMode('app');
             setActiveTab('calc');
           }}
+          onOpenMyCards={() => {
+            setViewMode('app');
+            setActiveTab('my-cards');
+          }}
+          onLogout={() => logoutMutation.mutate()}
         />
       ) : (
         <div className="app-shell">
           <header className="topbar">
             <div className="topbar-inner">
-              <div className="brand">
+              <button
+                type="button"
+                className="brand brand-btn"
+                onClick={() => setViewMode('landing')}
+                title="Перейти на главную"
+                aria-label="Перейти на главную страницу Кэшбекер"
+              >
                 <div className="brand-logo">
                   <img src="/logo.svg" alt="Кэшбекер" />
                 </div>
@@ -157,7 +171,7 @@ export function App() {
                   <div className="brand-name">Кэшбекер</div>
                   <div className="brand-sub">Какую карту выбрать для покупки</div>
                 </div>
-              </div>
+              </button>
 
           <nav className="nav-tabs" aria-label="Основные разделы">
             <button
@@ -417,6 +431,7 @@ export function App() {
           onClose={() => setAuthModalMode(null)}
           onSuccess={(acc) => {
             setAuthModalMode(null);
+            setViewMode('app');
             queryClient.setQueryData(['auth-me'], acc);
             queryClient.invalidateQueries({ queryKey: ['my-cards'] });
             queryClient.invalidateQueries({ queryKey: ['recommendations'] });
