@@ -4,11 +4,12 @@ import io
 import logging
 import threading
 import wave
-from typing import Any
-
-import numpy as np
+from typing import TYPE_CHECKING, Any
 
 from app.core.config import settings
+
+if TYPE_CHECKING:
+    import numpy as np
 
 logger = logging.getLogger("cashbacker.voice_stt")
 
@@ -146,7 +147,9 @@ def _get_stt_engine() -> tuple[str, Any]:
                 ) from (whisper_exc or onnx_exc)
 
 
-def _resample_to_16k(pcm: np.ndarray, src_rate: int) -> np.ndarray:
+def _resample_to_16k(pcm: "np.ndarray", src_rate: int) -> "np.ndarray":
+    import numpy as np
+
     if src_rate == TARGET_SAMPLE_RATE or len(pcm) == 0:
         return pcm.astype(np.float32, copy=False)
     target_len = max(1, int(round(len(pcm) * TARGET_SAMPLE_RATE / src_rate)))
@@ -155,7 +158,9 @@ def _resample_to_16k(pcm: np.ndarray, src_rate: int) -> np.ndarray:
     return np.interp(x_new, x_old, pcm).astype(np.float32)
 
 
-def _decode_wav_bytes(raw_bytes: bytes) -> np.ndarray:
+def _decode_wav_bytes(raw_bytes: bytes) -> "np.ndarray":
+    import numpy as np
+
     try:
         with wave.open(io.BytesIO(raw_bytes), "rb") as wf:
             channels = wf.getnchannels()
@@ -183,7 +188,9 @@ def _decode_wav_bytes(raw_bytes: bytes) -> np.ndarray:
     return _resample_to_16k(pcm, sample_rate)
 
 
-def _decode_with_pyav(raw_bytes: bytes) -> np.ndarray:
+def _decode_with_pyav(raw_bytes: bytes) -> "np.ndarray":
+    import numpy as np
+
     try:
         import av
     except ImportError as exc:
@@ -220,7 +227,13 @@ def _decode_with_pyav(raw_bytes: bytes) -> np.ndarray:
     return np.concatenate(chunks)
 
 
-def decode_audio_to_16k_mono(raw_bytes: bytes) -> np.ndarray:
+def decode_audio_to_16k_mono(raw_bytes: bytes) -> "np.ndarray":
+    try:
+        import numpy  # noqa: F401
+    except ImportError as exc:
+        raise SttUnavailableError(
+            "Локальные STT-библиотеки (onnx-asr / numpy) не установлены на сервере"
+        ) from exc
     if not raw_bytes:
         raise EmptyAudioError("Получен пустой аудиофайл")
     if len(raw_bytes) > MAX_AUDIO_BYTES:

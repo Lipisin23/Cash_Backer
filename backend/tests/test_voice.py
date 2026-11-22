@@ -1,7 +1,6 @@
 import io
 import wave
 
-import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -41,6 +40,7 @@ def test_voice_nlu_phrases(
 
 
 def test_voice_wav_decoding():
+    np = pytest.importorskip("numpy")
     buf = io.BytesIO()
     samples = (np.sin(np.linspace(0, 20, 8000)) * 10000).astype(np.int16)
     with wave.open(buf, "wb") as wf:
