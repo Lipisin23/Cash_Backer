@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -93,7 +92,6 @@ export function QuickCalcScreen({
   const merchantSearchRef = useRef<HTMLDivElement>(null);
   const [amountInput, setAmountInput] = useState<string>('');
   const [committedAmount, setCommittedAmount] = useState<string>('0.00');
-  const [showZeroCards, setShowZeroCards] = useState<boolean>(false);
   const [showAllTop, setShowAllTop] = useState<boolean>(false);
   const [activeSlide, setActiveSlide] = useState<number>(0);
   const [paidFeedback, setPaidFeedback] = useState<string | null>(null);
@@ -248,7 +246,6 @@ export function QuickCalcScreen({
   useEffect(() => {
     programmaticTargetRef.current = null;
     setActiveSlide(0);
-    setShowZeroCards(false);
     setShowAllTop(false);
     if (carouselRef.current) {
       carouselRef.current.scrollTo({ left: 0, behavior: 'auto' });
@@ -434,11 +431,6 @@ export function QuickCalcScreen({
   const positiveResults = useMemo(() => {
     if (!recommendation) return [];
     return recommendation.all_results.filter((item) => Number(item.cashback_rub) > 0);
-  }, [recommendation]);
-
-  const zeroResults = useMemo(() => {
-    if (!recommendation) return [];
-    return recommendation.all_results.filter((item) => Number(item.cashback_rub) <= 0);
   }, [recommendation]);
 
   const betterOffer =
@@ -1185,30 +1177,6 @@ export function QuickCalcScreen({
                 ) : (
                   <div className="state-box">
                     По этой категории и сумме карты с положительным кэшбэком (+) не найдены.
-                  </div>
-                )}
-
-                {zeroResults.length > 0 && (
-                  <div className="zero-cards-wrap">
-                    <button
-                      type="button"
-                      className={`show-all-btn ${showZeroCards ? 'expanded' : ''}`}
-                      onClick={() => setShowZeroCards((v) => !v)}
-                      aria-expanded={showZeroCards}
-                    >
-                      <span>
-                        {showZeroCards
-                          ? 'Скрыть карты без кэшбэка'
-                          : `Карты с 0 ₽ (${zeroResults.length})`}
-                      </span>
-                      <ChevronDown size={16} className="show-all-chevron" />
-                    </button>
-
-                    {showZeroCards && (
-                      <div className="top3-grid extra-grid">
-                        {zeroResults.map(renderRecCard)}
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
