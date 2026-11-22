@@ -17,7 +17,7 @@ DB_NAME="${POSTGRES_DB:-cashbacker}"
 DB_USER="${POSTGRES_USER:-cashbacker}"
 OUT_FILE="${BACKUP_DIR}/cashbacker_${TIMESTAMP}.sql.gz"
 
-if ! $DOCKER_CMD compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" --clean --if-exists | gzip > "$OUT_FILE"; then
+if ! $DOCKER_CMD compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" --clean --if-exists </dev/null | gzip > "$OUT_FILE"; then
   rm -f "$OUT_FILE"
   echo "Backup failed" >&2
   exit 1

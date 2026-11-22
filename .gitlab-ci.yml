@@ -51,7 +51,7 @@ deploy:vm1:
     - ssh "$VM_USER@$VM_HOST" "mkdir -p /opt/cashbacker"
     - tar --exclude='.git' --exclude='.venv' --exclude='node_modules' --exclude='__pycache__' -czf - . | ssh "$VM_USER@$VM_HOST" "tar -xzf - -C /opt/cashbacker"
     - |
-      ssh -T "$VM_USER@$VM_HOST" 'bash -s' << 'ENDSSH'
+      ssh -T "$VM_USER@$VM_HOST" 'tmp=$(mktemp) && cat > "$tmp" && bash "$tmp" </dev/null; rc=$?; rm -f "$tmp"; exit $rc' << 'ENDSSH'
         set -e
         cd /opt/cashbacker
         if [ ! -f .env ]; then
@@ -65,7 +65,7 @@ deploy:vm1:
         fi
         if [ -n "$($DOCKER_CMD compose ps --status running -q db 2>/dev/null || true)" ]; then
           echo "Создание бэкапа БД перед обновлением..."
-          DOCKER_CMD="$DOCKER_CMD" sh scripts/backup_db.sh
+          DOCKER_CMD="$DOCKER_CMD" sh scripts/backup_db.sh </dev/null
         else
           echo "Сервис db ещё не запущен, пропускаем pre-deploy бэкап."
         fi
