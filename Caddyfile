@@ -1,0 +1,7 @@
+http://127.0.0.1, http://localhost, http://153.51.164.246 {
+    reverse_proxy frontend:80
+}
+
+153.51.164.246.sslip.io {
+    reverse_proxy frontend:80
+}
