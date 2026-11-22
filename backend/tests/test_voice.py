@@ -31,6 +31,20 @@ from app.services.voice_stt import EmptyAudioError, decode_audio_to_16k_mono
         ("Шаурма и кофе на 450 рублей", "CAFE", None, "450"),
         ("Букет цветов на 2500 рублей", "ALL_PURCHASES", None, "2500"),
         ("Купил айфон за 85000 рублей", "ELECTRONICS", None, "85000"),
+        ("iphone за 800 рублей", "ELECTRONICS", None, "800"),
+        ("ай фон 15 про за восемьсот рублей", "ELECTRONICS", None, "800"),
+        ("аифон и аирподсы за 25000", "ELECTRONICS", None, "25000"),
+        ("купил ноут за 50000", "ELECTRONICS", None, "50000"),
+        ("купил мак эйр за 100000", "ELECTRONICS", None, "100000"),
+        ("шавуха за 300 рублей", "CAFE", None, "300"),
+        ("еду за шавухой на 350 рублей", "CAFE", None, "350"),
+        ("еду покупать iphone за 800 рублей", "ELECTRONICS", None, "800"),
+        ("чебурек и капучино на 420", "CAFE", None, "420"),
+        ("села в такси за 300 рублей", "TAXI", None, "300"),
+        ("поездка на самокате 180 рублей", "TAXI", None, "180"),
+        ("купил лайм и апельсины на 300 рублей", "SUPERMARKETS", None, "300"),
+        ("надо вернуть телевизор за 40000", "ELECTRONICS", None, "40000"),
+        ("купил кроссы найк за 8900", "CLOTHING", None, "8900"),
         ("Билет на автобус 70 рублей", "TAXI", None, "70"),
     ],
 )
@@ -95,3 +109,13 @@ def test_voice_api_endpoints(monkeypatch: pytest.MonkeyPatch):
     assert audio_body["category_code"] == "FUEL"
     assert audio_body["amount_rub"] == "700"
     assert audio_body["merchant_id"] is None
+
+    plain_resp = client.post(
+        "/api/v1/voice/parse-text",
+        json={"text": "чек на 800 рублей"},
+    )
+    assert plain_resp.status_code == 200
+    plain_body = plain_resp.json()
+    assert plain_body["category_code"] is None
+    assert plain_body["amount_rub"] == "800"
+    assert plain_body["confidence"] == "medium"

@@ -269,15 +269,18 @@ export function QuickCalcScreen({
     setVoiceError(null);
     setVoiceResult(parsed);
 
+    let merchantMatched = false;
     if (parsed.merchant_id) {
       const matched = MERCHANTS.find((m) => m.id === parsed.merchant_id);
       if (matched) {
+        merchantMatched = true;
         setSelectedMerchant(matched);
         setMerchantSearch(matched.name);
         setSelectedCategory(matched.categoryCode);
         setMerchantDropdownOpen(false);
       }
-    } else if (parsed.category_code) {
+    }
+    if (!merchantMatched && parsed.category_code) {
       setSelectedMerchant(null);
       setMerchantSearch('');
       setSelectedCategory(parsed.category_code);
@@ -1026,9 +1029,20 @@ export function QuickCalcScreen({
 
       {voiceResult && (
         <div className="voice-result-banner">
-          <div className="voice-result-quote">
-            <Mic size={15} />
-            <span>«{voiceResult.transcript}»</span>
+          <div className="voice-result-body">
+            <div className="voice-result-quote">
+              <Mic size={15} />
+              <span>«{voiceResult.transcript}»</span>
+            </div>
+            <div
+              className={`voice-result-hint ${
+                voiceResult.category_code ? '' : 'is-unmatched'
+              }`}
+            >
+              {voiceResult.category_code
+                ? voiceResult.matched_hint
+                : 'Категория не распознана - выберите ниже'}
+            </div>
           </div>
           <button
             type="button"

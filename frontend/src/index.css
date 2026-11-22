@@ -990,6 +990,14 @@ code {
   animation: cardFadeIn 0.22s var(--ease-smooth) both;
 }
 
+.voice-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
 .voice-result-quote {
   display: flex;
   align-items: center;
@@ -998,7 +1006,17 @@ code {
   font-weight: 600;
   color: var(--text);
   min-width: 0;
-  flex: 1;
+}
+
+.voice-result-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--emerald-deep);
+  padding-left: 22px;
+}
+
+.voice-result-hint.is-unmatched {
+  color: var(--text-muted);
 }
 
 .voice-result-quote svg {
