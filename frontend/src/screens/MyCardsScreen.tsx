@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -41,6 +41,7 @@ function splitCardRules(uc: UserCard) {
 export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
   const queryClient = useQueryClient();
   const statLabelRef = useRef<HTMLSpanElement>(null);
+  const holderStackRef = useRef<HTMLDivElement>(null);
   const [limitDrafts, setLimitDrafts] = useState<Record<string, string>>({});
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
   const [isWalletExpanded, setIsWalletExpanded] = useState<boolean>(false);
@@ -57,6 +58,28 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
   });
 
   const focusedCard = myCards.find((uc) => uc.id === focusedCardId) ?? null;
+
+  useLayoutEffect(() => {
+    const stack = holderStackRef.current;
+    if (!stack) return;
+
+    const updateSlotHeight = () => {
+      const cardEl = stack.querySelector<HTMLElement>('.wallet-holder-card');
+      const metaEl = stack.querySelector<HTMLElement>('.wallet-holder-meta');
+      if (!cardEl) return;
+      const cardH = cardEl.offsetHeight;
+      const metaH = metaEl ? metaEl.offsetHeight : 36;
+      if (cardH > 0) {
+        stack.style.setProperty('--slot-open-h', `${cardH + metaH + 14}px`);
+      }
+    };
+
+    updateSlotHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateSlotHeight);
+    ro.observe(stack);
+    return () => ro.disconnect();
+  }, [myCards.length, isWalletExpanded]);
 
   useEffect(() => {
     if (!focusedCard) return;
@@ -454,7 +477,7 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
               <div
                 className={`wallet-holder ${isWalletExpanded ? 'is-expanded' : ''}`}
               >
-                <div className="wallet-holder-stack">
+                <div ref={holderStackRef} className="wallet-holder-stack">
                   {myCards.map((uc, idx) => {
                     const isFront = idx === myCards.length - 1;
 
@@ -478,18 +501,25 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                             size="lg"
                           />
                         </button>
-                        <div className="wallet-holder-meta">
-                          <div className="wallet-holder-card-name">
-                            {uc.card.name}
-                          </div>
-                          <div className="wallet-holder-bank">
-                            <BankLogo
-                              bankSlug={uc.card.bank.slug}
-                              bankName={uc.card.bank.name}
-                              accentColor={uc.card.bank.accent_color}
-                              size={16}
-                            />
-                            <span>{uc.card.bank.name}</span>
+                        <div
+                          className="wallet-holder-meta-wrap"
+                          aria-hidden={!isWalletExpanded}
+                        >
+                          <div className="wallet-holder-meta-inner">
+                            <div className="wallet-holder-meta">
+                              <div className="wallet-holder-card-name">
+                                {uc.card.name}
+                              </div>
+                              <div className="wallet-holder-bank">
+                                <BankLogo
+                                  bankSlug={uc.card.bank.slug}
+                                  bankName={uc.card.bank.name}
+                                  accentColor={uc.card.bank.accent_color}
+                                  size={16}
+                                />
+                                <span>{uc.card.bank.name}</span>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>
