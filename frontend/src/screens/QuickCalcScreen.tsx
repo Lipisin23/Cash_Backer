@@ -54,8 +54,8 @@ function formatTopHeading(
     return scope === 'all' ? 'Лучшая карта каталога' : 'Лучшая карта для оплаты';
   }
   return scope === 'all'
-    ? `Топ карт каталога с кэшбэком (${count})`
-    : `Ваши карты с кэшбэком (${count})`;
+    ? 'Топ карт каталога с кэшбэком'
+    : 'Ваши карты с кэшбэком';
 }
 
 export function QuickCalcScreen({
@@ -827,7 +827,10 @@ export function QuickCalcScreen({
       <section ref={resultsSectionRef} className="results-section">
         <div className="results-header">
           <h2 className="section-title">
-            <span key={`${positiveResults.length}-${effectiveScope}`} className="heading-fade">
+            <span
+              key={`${positiveResults.length === 0 ? '0' : positiveResults.length === 1 ? '1' : 'many'}-${effectiveScope}`}
+              className="heading-fade"
+            >
               {formatTopHeading(positiveResults.length, effectiveScope)}
             </span>
             {isFetching && <span className="updating-pill">Обновление...</span>}
