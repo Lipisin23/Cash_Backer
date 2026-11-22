@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
+  ChevronDown,
+  ReceiptText,
   Trash2,
   Wallet,
   X,
@@ -10,6 +12,7 @@ import { apiClient } from '../api/client';
 import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
 import { InteractivePiggyBank } from '../components/InteractivePiggyBank';
+import { PurchasesModal } from '../components/PurchasesModal';
 import type { UserCard } from '../types/api';
 import {
   formatPercent,
@@ -40,6 +43,8 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
   const statLabelRef = useRef<HTMLSpanElement>(null);
   const [limitDrafts, setLimitDrafts] = useState<Record<string, string>>({});
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
+  const [isWalletExpanded, setIsWalletExpanded] = useState<boolean>(false);
+  const [purchasesOpen, setPurchasesOpen] = useState<boolean>(false);
 
   const { data: myCards = [], isLoading } = useQuery({
     queryKey: ['my-cards'],
@@ -177,9 +182,19 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
             </div>
           </div>
         </div>
-        <div className="stat-sub">
-          Учтено покупок: {stats?.purchases_count ?? 0} · на сумму{' '}
-          {formatRub(stats?.total_spent_rub ?? '0')}
+        <div className="stat-side">
+          <div className="stat-sub">
+            Учтено покупок: {stats?.purchases_count ?? 0} · на сумму{' '}
+            {formatRub(stats?.total_spent_rub ?? '0')}
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm stat-purchases-btn"
+            onClick={() => setPurchasesOpen(true)}
+          >
+            <ReceiptText size={15} />
+            <span>Посмотреть покупки</span>
+          </button>
         </div>
       </section>
 
@@ -436,7 +451,9 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
 
             {/* Кардхолдер для смартфонов */}
             <div className="wallet-holder-wrap">
-              <div className="wallet-holder">
+              <div
+                className={`wallet-holder ${isWalletExpanded ? 'is-expanded' : ''}`}
+              >
                 <div className="wallet-holder-stack">
                   {myCards.map((uc, idx) => {
                     const isFront = idx === myCards.length - 1;
@@ -461,10 +478,34 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
                             size="lg"
                           />
                         </button>
+                        <div className="wallet-holder-meta">
+                          <div className="wallet-holder-card-name">
+                            {uc.card.name}
+                          </div>
+                          <div className="wallet-holder-bank">
+                            <BankLogo
+                              bankSlug={uc.card.bank.slug}
+                              bankName={uc.card.bank.name}
+                              accentColor={uc.card.bank.accent_color}
+                              size={16}
+                            />
+                            <span>{uc.card.bank.name}</span>
+                          </div>
+                        </div>
                       </div>
                     );
                   })}
                 </div>
+
+                <button
+                  type="button"
+                  className="wallet-holder-toggle"
+                  onClick={() => setIsWalletExpanded((v) => !v)}
+                  aria-expanded={isWalletExpanded}
+                >
+                  <span>{isWalletExpanded ? 'Свернуть' : 'Развернуть'}</span>
+                  <ChevronDown size={16} className="wallet-holder-chevron" />
+                </button>
               </div>
             </div>
           </>
@@ -628,6 +669,13 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
           </div>
         );
       })()}
+      {purchasesOpen && (
+        <PurchasesModal
+          stats={stats}
+          myCards={myCards}
+          onClose={() => setPurchasesOpen(false)}
+        />
+      )}
     </div>
   );
 }

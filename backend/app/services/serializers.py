@@ -166,7 +166,7 @@ def build_monthly_stats(db: Session, user: User) -> MonthlyStatsOut:
             .options(joinedload(PurchaseStat.card).joinedload(Card.bank))
             .where(PurchaseStat.user_id == user.id, PurchaseStat.created_at >= month_start)
             .order_by(PurchaseStat.created_at.desc(), PurchaseStat.id.desc())
-            .limit(10)
+            .limit(100)
         )
         .all()
     )

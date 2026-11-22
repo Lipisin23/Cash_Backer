@@ -2135,6 +2135,203 @@ code {
   color: var(--text-muted);
 }
 
+.stat-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.stat-purchases-btn {
+  border-color: rgba(5, 150, 105, 0.32);
+  color: var(--emerald-deep);
+  background: var(--emerald-soft);
+}
+
+.stat-purchases-btn:hover {
+  border-color: var(--emerald);
+  background: var(--emerald);
+  color: #fff;
+}
+
+/* Purchases history modal (desktop full analytics + lightweight mobile list) */
+.purchases-modal-panel {
+  width: min(1160px, 94vw);
+  max-width: 1160px;
+  min-height: 74vh;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.purchases-modal-header {
+  flex-shrink: 0;
+}
+
+.purchases-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.purchases-modal-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--emerald-soft);
+  color: var(--emerald-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.purchases-mobile-summary {
+  display: none;
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.purchases-mobile-summary strong {
+  color: var(--emerald-deep);
+}
+
+.purchases-desktop-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  flex: 1;
+}
+
+.purchases-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.purchases-kpi-card {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.purchases-kpi-card.is-accent {
+  background: var(--emerald-soft);
+  border-color: rgba(5, 150, 105, 0.25);
+}
+
+.purchases-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.purchases-kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.purchases-kpi-card.is-accent .purchases-kpi-value {
+  color: var(--emerald-deep);
+}
+
+.purchases-cat-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.purchases-table-scroll {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  flex: 1;
+  min-height: 0;
+}
+
+.purchases-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-muted);
+  z-index: 1;
+}
+
+.purchases-date-cell {
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.purchases-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.purchases-card-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.purchases-card-name {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.purchases-bank-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.purchases-amount-cell {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.purchases-cashback-cell {
+  font-weight: 700;
+  color: var(--emerald-deep);
+  white-space: nowrap;
+}
+
+.purchases-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.purchases-mobile-view {
+  display: none;
+}
+
+.purchases-footer-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: right;
+  flex-shrink: 0;
+}
+
 .table-wrap {
   overflow-x: auto;
 }
@@ -3259,6 +3456,156 @@ code {
     box-shadow: none;
   }
 
+  .wallet-holder-meta {
+    display: none;
+  }
+
+  .wallet-holder.is-expanded .wallet-holder-stack {
+    gap: 14px;
+  }
+
+  .wallet-holder.is-expanded .wallet-holder-slot {
+    height: auto;
+  }
+
+  .wallet-holder.is-expanded .wallet-holder-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 6px 2px;
+    animation: cardFadeIn 0.2s var(--ease-smooth) both;
+  }
+
+  .wallet-holder-card-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.25;
+  }
+
+  .wallet-holder-bank {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .wallet-holder-toggle {
+    width: 100%;
+    max-width: 380px;
+    margin: 12px auto 0;
+    padding: 9px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(5, 150, 105, 0.28);
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--emerald-deep);
+    font-size: 13.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .wallet-holder-toggle:active {
+    background: var(--emerald-soft);
+  }
+
+  .wallet-holder-chevron {
+    transition: transform 0.24s var(--ease-smooth);
+  }
+
+  .wallet-holder.is-expanded .wallet-holder-chevron {
+    transform: rotate(180deg);
+  }
+
+  .purchases-modal-panel {
+    width: 100%;
+    min-height: auto;
+    max-height: 86dvh;
+    gap: 12px;
+  }
+
+  .purchases-modal-badge {
+    width: 34px;
+    height: 34px;
+  }
+
+  .purchases-mobile-summary {
+    display: block;
+  }
+
+  .purchases-desktop-view {
+    display: none;
+  }
+
+  .purchases-mobile-view {
+    display: block;
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .purchases-mobile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .purchase-mobile-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .purchase-mobile-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .purchase-mobile-cat {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .purchase-mobile-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .purchase-mobile-sums {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .purchase-mobile-cashback {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--emerald-deep);
+  }
+
+  .purchase-mobile-amount {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
   .wallet-focus-backdrop {
     position: fixed;
     inset: 0;
@@ -3561,6 +3908,11 @@ code {
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
+  }
+
+  .stat-side {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .cat-chip {
