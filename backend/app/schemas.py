@@ -420,3 +420,63 @@ class AccountOut(BaseModel):
     id: str = Field(description="Идентификатор пользователя", examples=["1"])
     email: str = Field(description="Нормализованный email пользователя", examples=["user@example.com"])
     created_at: datetime = Field(description="Дата и время создания аккаунта (UTC)")
+
+
+class VoiceTextParseRequest(BaseModel):
+    text: str = Field(
+        min_length=1,
+        max_length=1000,
+        description="Текстовая или распознанная голосом фраза пользователя",
+        examples=["Привет я в Магните у меня чек на 500 рублей"],
+    )
+
+
+class VoiceParseOut(BaseModel):
+    transcript: str = Field(
+        description="Распознанный или переданный текст команды",
+        examples=["Привет, я в Магните, у меня чек на 500 рублей."],
+    )
+    amount_rub: str | None = Field(
+        default=None,
+        description="Извлечённая сумма покупки в рублях",
+        examples=["500"],
+    )
+    category_code: str | None = Field(
+        default=None,
+        description="Определённый код категории кэшбэка",
+        examples=["SUPERMARKETS"],
+    )
+    category_name: str | None = Field(
+        default=None,
+        description="Человекочитаемое название категории",
+        examples=["Супермаркеты"],
+    )
+    merchant_id: str | None = Field(
+        default=None,
+        description="Идентификатор распознанного магазина/бренда (совпадает со списком фронтенда)",
+        examples=["magnit"],
+    )
+    merchant_name: str | None = Field(
+        default=None,
+        description="Название распознанного магазина/бренда",
+        examples=["Магнит"],
+    )
+    parser_source: Literal["rules", "qwen", "hybrid"] = Field(
+        description="Способ извлечения параметров",
+        examples=["rules"],
+    )
+    confidence: Literal["high", "medium", "low"] = Field(
+        description="Уверенность разбора команды",
+        examples=["high"],
+    )
+    matched_hint: str = Field(
+        description="Краткая сводка распознанных параметров для показа пользователю",
+        examples=["Магнит · Супермаркеты · 500 ₽"],
+    )
+
+
+class VoiceStatusOut(BaseModel):
+    stt_available: bool = Field(description="Доступна ли локальная STT-модель")
+    stt_model: str = Field(description="Имя/путь локальной STT-модели", examples=["gigaam-v3-e2e-rnnt"])
+    llm_enabled: bool = Field(description="Включена ли дополнительная обработка локальной LLM (Qwen/Ollama)")
+    llm_model: str = Field(description="Имя локальной LLM-модели", examples=["qwen2.5:1.5b"])

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
-  Plus,
   Trash2,
   Wallet,
   X,
@@ -10,7 +9,6 @@ import {
 import { apiClient } from '../api/client';
 import { BankLogo } from '../components/BankLogo';
 import { CardCover } from '../components/CardCover';
-import { CustomSelect } from '../components/CustomSelect';
 import { InteractivePiggyBank } from '../components/InteractivePiggyBank';
 import type { UserCard } from '../types/api';
 import {
@@ -40,18 +38,12 @@ function splitCardRules(uc: UserCard) {
 export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
   const queryClient = useQueryClient();
   const statLabelRef = useRef<HTMLSpanElement>(null);
-  const [selectedToAdd, setSelectedToAdd] = useState<string>('');
   const [limitDrafts, setLimitDrafts] = useState<Record<string, string>>({});
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
 
   const { data: myCards = [], isLoading } = useQuery({
     queryKey: ['my-cards'],
     queryFn: () => apiClient.getMyCards(),
-  });
-
-  const { data: allCards = [] } = useQuery({
-    queryKey: ['cards'],
-    queryFn: () => apiClient.getCards(),
   });
 
   const { data: stats } = useQuery({
@@ -81,19 +73,6 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
     queryClient.invalidateQueries({ queryKey: ['my-cards'] });
     queryClient.invalidateQueries({ queryKey: ['recommendations'] });
   };
-
-  const addMutation = useMutation({
-    mutationFn: (cardId: string) => apiClient.addMyCard(cardId),
-    onSuccess: (updatedCards, cardId) => {
-      setSelectedToAdd('');
-      queryClient.setQueryData(['my-cards'], updatedCards);
-      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
-      const added = updatedCards.find((uc) => uc.card_id === cardId);
-      if (added && window.matchMedia('(max-width: 820px)').matches) {
-        setFocusedCardId(added.id);
-      }
-    },
-  });
 
   const removeMutation = useMutation({
     mutationFn: (userCardId: string) => apiClient.removeMyCard(userCardId),
@@ -153,17 +132,12 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
     },
   });
 
-  const myCardIds = new Set(myCards.map((uc) => uc.card_id));
-  const availableToAdd = allCards.filter((c) => !myCardIds.has(c.id));
-
   const walletError =
-    addMutation.error ??
     removeMutation.error ??
     categoriesMutation.error ??
     limitMutation.error;
 
   const dismissWalletError = () => {
-    addMutation.reset();
     removeMutation.reset();
     categoriesMutation.reset();
     limitMutation.reset();
@@ -209,52 +183,18 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
         </div>
       </section>
 
-      {/* Добавление карты в Мои карты */}
+      {/* Мои карты */}
       <section className="panel">
         <div className="panel-head">
           <div>
             <h1 className="section-title">
-              <Wallet size={20} /> Мои карты ({myCards.length})
+              <Wallet size={20} /> Мои карты
             </h1>
             <p className="section-subtitle">
               Выберите повышенные категории на месяц и отслеживайте остаток
               месячного лимита.
             </p>
           </div>
-
-          {availableToAdd.length > 0 && (
-            <div className="add-card-bar">
-              <CustomSelect
-                className="add-card-select"
-                value={selectedToAdd}
-                onChange={setSelectedToAdd}
-                placeholder="Выберите карту из каталога..."
-                ariaLabel="Выберите карту для добавления"
-                align="right"
-                options={availableToAdd.map((c) => ({
-                  value: c.id,
-                  label: c.name,
-                  subtitle: c.bank.name,
-                  bankSlug: c.bank.slug,
-                  dotColor: c.bank.accent_color,
-                  cardCover: {
-                    slug: c.slug,
-                    bankSlug: c.bank.slug,
-                    cardName: c.name,
-                    bankName: c.bank.name,
-                  },
-                }))}
-              />
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!selectedToAdd || addMutation.isPending}
-                onClick={() => selectedToAdd && addMutation.mutate(selectedToAdd)}
-              >
-                <Plus size={16} /> Добавить
-              </button>
-            </div>
-          )}
         </div>
 
         {walletError && (
@@ -277,8 +217,7 @@ export function MyCardsScreen({ onOpenCard }: MyCardsScreenProps) {
 
         {!isLoading && myCards.length === 0 && (
           <div className="state-box">
-            У вас пока нет добавленных карт. Выберите карту из выпадающего
-            списка выше.
+            У вас пока нет добавленных карт. Добавьте карты в разделе «Каталог карт».
           </div>
         )}
 

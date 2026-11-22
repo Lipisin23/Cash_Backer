@@ -153,3 +153,22 @@ export interface Account {
   email: string;
   created_at: string;
 }
+
+export interface VoiceParseResponse {
+  transcript: string;
+  amount_rub: string | null;
+  category_code: string | null;
+  category_name: string | null;
+  merchant_id: string | null;
+  merchant_name: string | null;
+  parser_source: 'rules' | 'qwen' | 'hybrid';
+  confidence: 'high' | 'medium' | 'low';
+  matched_hint: string;
+}
+
+export interface VoiceStatusResponse {
+  stt_available: boolean;
+  stt_model: string;
+  llm_enabled: boolean;
+  llm_model: string;
+}

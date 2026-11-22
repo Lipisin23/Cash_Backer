@@ -659,6 +659,88 @@ paths:
                 $ref: '#/components/schemas/ErrorOut'
       security:
       - CookieAuth: []
+  /api/v1/voice/status:
+    get:
+      tags:
+      - voice
+      summary: Статус локального голосового модуля
+      description: Сообщает, доступна ли локальная STT-модель (faster-whisper) и настроена
+        ли локальная LLM (Qwen).
+      operationId: voice_status_api_v1_voice_status_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceStatusOut'
+  /api/v1/voice/parse-text:
+    post:
+      tags:
+      - voice
+      summary: Разбор текстовой команды покупки
+      description: Извлекает магазин/бренд, категорию кэшбэка и сумму покупки в рублях
+        из свободной фразы на русском языке.
+      operationId: voice_parse_text_api_v1_voice_parse_text_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceTextParseRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceParseOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/voice/parse:
+    post:
+      tags:
+      - voice
+      summary: Распознать голос и извлечь параметры покупки
+      description: Принимает аудиофайл (WAV/WebM/MP4/OGG/MP3), распознаёт речь локальной
+        моделью Whisper (`faster-whisper`) и автоматически определяет магазин, категорию
+        и сумму чека.
+      operationId: voice_parse_audio_api_v1_voice_parse_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_voice_parse_audio_api_v1_voice_parse_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceParseOut'
+        '400':
+          description: Некорректный или неподдерживаемый аудиофайл
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Речь не распознана или запись пустая
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '503':
+          description: Локальная STT-модель недоступна на сервере
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
   /health:
     get:
       tags:
@@ -795,6 +877,17 @@ components:
       - applied_rate_percent
       - apply_url
       title: BetterCatalogOfferOut
+    Body_voice_parse_audio_api_v1_voice_parse_post:
+      properties:
+        audio:
+          type: string
+          contentMediaType: application/octet-stream
+          title: Audio
+          description: Аудиозапись голосовой команды
+      type: object
+      required:
+      - audio
+      title: Body_voice_parse_audio_api_v1_voice_parse_post
     CardDetailOut:
       properties:
         id:
@@ -1866,6 +1959,131 @@ components:
       - msg
       - type
       title: ValidationError
+    VoiceParseOut:
+      properties:
+        transcript:
+          type: string
+          title: Transcript
+          description: Распознанный или переданный текст команды
+          examples:
+          - Привет, я в Магните, у меня чек на 500 рублей.
+        amount_rub:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Amount Rub
+          description: Извлечённая сумма покупки в рублях
+          examples:
+          - '500'
+        category_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category Code
+          description: Определённый код категории кэшбэка
+          examples:
+          - SUPERMARKETS
+        category_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category Name
+          description: Человекочитаемое название категории
+          examples:
+          - Супермаркеты
+        merchant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Merchant Id
+          description: Идентификатор распознанного магазина/бренда (совпадает со списком
+            фронтенда)
+          examples:
+          - magnit
+        merchant_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Merchant Name
+          description: Название распознанного магазина/бренда
+          examples:
+          - Магнит
+        parser_source:
+          type: string
+          enum:
+          - rules
+          - qwen
+          - hybrid
+          title: Parser Source
+          description: Способ извлечения параметров
+          examples:
+          - rules
+        confidence:
+          type: string
+          enum:
+          - high
+          - medium
+          - low
+          title: Confidence
+          description: Уверенность разбора команды
+          examples:
+          - high
+        matched_hint:
+          type: string
+          title: Matched Hint
+          description: Краткая сводка распознанных параметров для показа пользователю
+          examples:
+          - Магнит · Супермаркеты · 500 ₽
+      type: object
+      required:
+      - transcript
+      - parser_source
+      - confidence
+      - matched_hint
+      title: VoiceParseOut
+    VoiceStatusOut:
+      properties:
+        stt_available:
+          type: boolean
+          title: Stt Available
+          description: Доступна ли локальная STT-модель
+        stt_model:
+          type: string
+          title: Stt Model
+          description: Имя/путь локальной STT-модели
+          examples:
+          - gigaam-v3-e2e-rnnt
+        llm_enabled:
+          type: boolean
+          title: Llm Enabled
+          description: Включена ли дополнительная обработка локальной LLM (Qwen/Ollama)
+        llm_model:
+          type: string
+          title: Llm Model
+          description: Имя локальной LLM-модели
+          examples:
+          - qwen2.5:1.5b
+      type: object
+      required:
+      - stt_available
+      - stt_model
+      - llm_enabled
+      - llm_model
+      title: VoiceStatusOut
+    VoiceTextParseRequest:
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Text
+          description: Текстовая или распознанная голосом фраза пользователя
+          examples:
+          - Привет я в Магните у меня чек на 500 рублей
+      type: object
+      required:
+      - text
+      title: VoiceTextParseRequest
   securitySchemes:
     CookieAuth:
       type: apiKey
@@ -1888,5 +2106,7 @@ tags:
 - name: stats
   description: Учёт совершённых покупок и статистика начисленного кэшбэка за текущий
     месяц.
+- name: voice
+  description: Локальное распознавание речи (STT) и извлечение суммы, магазина и категории.
 - name: system
   description: Служебные эндпоинты проверки готовности сервиса.

@@ -8,6 +8,8 @@ import type {
   RecommendationRequest,
   RecommendationResponse,
   UserCard,
+  VoiceParseResponse,
+  VoiceStatusResponse,
 } from '../types/api';
 
 const USE_HTTP_API = import.meta.env.VITE_API_MODE !== 'mock';
@@ -189,6 +191,50 @@ export const apiClient = {
     await httpRequest<void>('/auth/me', {
       method: 'DELETE',
       body: JSON.stringify({ password }),
+    });
+  },
+
+  async getVoiceStatus(): Promise<VoiceStatusResponse> {
+    if (!USE_HTTP_API) {
+      return {
+        stt_available: false,
+        stt_model: 'local',
+        llm_enabled: false,
+        llm_model: 'rules',
+      };
+    }
+    return httpRequest<VoiceStatusResponse>('/voice/status');
+  },
+
+  async parseVoiceAudio(audioBlob: Blob): Promise<VoiceParseResponse> {
+    if (!USE_HTTP_API) {
+      throw new Error('Распознавание аудио доступно только при запущенном backend API');
+    }
+    const form = new FormData();
+    form.append('audio', audioBlob, 'voice.wav');
+    const res = await fetch('/api/v1/voice/parse', {
+      method: 'POST',
+      credentials: 'include',
+      body: form,
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      let detail = text || res.statusText;
+      try {
+        const parsed = JSON.parse(text) as { detail?: string };
+        if (parsed?.detail) detail = parsed.detail;
+      } catch {
+        // keep raw text
+      }
+      throw new Error(detail);
+    }
+    return (await res.json()) as VoiceParseResponse;
+  },
+
+  async parseVoiceText(text: string): Promise<VoiceParseResponse> {
+    return httpRequest<VoiceParseResponse>('/voice/parse-text', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
     });
   },
 };

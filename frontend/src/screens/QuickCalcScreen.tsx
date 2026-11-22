@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   keepPreviousData,
   useMutation,
@@ -7,13 +14,17 @@ import {
 } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Loader2,
+  Mic,
   Search,
   Sparkles,
+  Square,
   Store,
   X,
 } from 'lucide-react';
@@ -26,13 +37,22 @@ import {
   normalizeSearchText,
   type MerchantPreset,
 } from '../data/merchants';
-import type { BetterCatalogOffer, RecommendationItem } from '../types/api';
+import type {
+  BetterCatalogOffer,
+  RecommendationItem,
+  VoiceParseResponse,
+} from '../types/api';
 import {
   formatPercent,
   formatRub,
   sanitizeHttpUrl,
   sanitizeMoneyInput,
 } from '../utils/format';
+import {
+  canRecordAudio,
+  startVoiceRecording,
+  type VoiceRecordingHandle,
+} from '../utils/voiceRecorder';
 
 interface QuickCalcScreenProps {
   isAuthenticated: boolean;
@@ -74,8 +94,14 @@ export function QuickCalcScreen({
   const [amountInput, setAmountInput] = useState<string>('');
   const [committedAmount, setCommittedAmount] = useState<string>('0.00');
   const [showZeroCards, setShowZeroCards] = useState<boolean>(false);
+  const [showAllTop, setShowAllTop] = useState<boolean>(false);
   const [activeSlide, setActiveSlide] = useState<number>(0);
   const [paidFeedback, setPaidFeedback] = useState<string | null>(null);
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [recordSeconds, setRecordSeconds] = useState<number>(0);
+  const [voiceLevel, setVoiceLevel] = useState<number>(0);
+  const [voiceResult, setVoiceResult] = useState<VoiceParseResponse | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const calcPanelRef = useRef<HTMLElement>(null);
   const resultsSectionRef = useRef<HTMLElement>(null);
@@ -84,6 +110,8 @@ export function QuickCalcScreen({
   const lastPanelTopRef = useRef<number | null>(null);
   const programmaticTargetRef = useRef<number | null>(null);
   const scrollResetTimerRef = useRef<number | null>(null);
+  const recordingRef = useRef<VoiceRecordingHandle | null>(null);
+  const recordIntervalRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!merchantDropdownOpen) return;
@@ -221,6 +249,7 @@ export function QuickCalcScreen({
     programmaticTargetRef.current = null;
     setActiveSlide(0);
     setShowZeroCards(false);
+    setShowAllTop(false);
     if (carouselRef.current) {
       carouselRef.current.scrollTo({ left: 0, behavior: 'auto' });
     }
@@ -231,8 +260,118 @@ export function QuickCalcScreen({
       if (scrollResetTimerRef.current !== null) {
         window.clearTimeout(scrollResetTimerRef.current);
       }
+      if (recordIntervalRef.current !== null) {
+        window.clearInterval(recordIntervalRef.current);
+      }
+      recordingRef.current?.cancel();
+      recordingRef.current = null;
     };
   }, []);
+
+  const applyVoiceResult = (parsed: VoiceParseResponse) => {
+    setVoiceError(null);
+    setVoiceResult(parsed);
+
+    if (parsed.merchant_id) {
+      const matched = MERCHANTS.find((m) => m.id === parsed.merchant_id);
+      if (matched) {
+        setSelectedMerchant(matched);
+        setMerchantSearch(matched.name);
+        setSelectedCategory(matched.categoryCode);
+        setMerchantDropdownOpen(false);
+      }
+    } else if (parsed.category_code) {
+      setSelectedMerchant(null);
+      setMerchantSearch('');
+      setSelectedCategory(parsed.category_code);
+      setMerchantDropdownOpen(false);
+    }
+
+    if (parsed.amount_rub) {
+      setAmountInput(parsed.amount_rub);
+      commitAmountNow(parsed.amount_rub);
+    } else if (Number(normalizedAmount) > 0) {
+      commitAmountNow(normalizedAmount);
+    }
+  };
+
+  const voiceAudioMutation = useMutation({
+    mutationFn: (audioBlob: Blob) => apiClient.parseVoiceAudio(audioBlob),
+    onSuccess: applyVoiceResult,
+    onError: (err) => {
+      setVoiceError((err as Error).message);
+    },
+  });
+
+  const stopRecordingTimer = () => {
+    if (recordIntervalRef.current !== null) {
+      window.clearInterval(recordIntervalRef.current);
+      recordIntervalRef.current = null;
+    }
+  };
+
+  const finishVoiceRecording = async () => {
+    const handle = recordingRef.current;
+    recordingRef.current = null;
+    stopRecordingTimer();
+    setIsRecording(false);
+    setVoiceLevel(0);
+    if (!handle) return;
+    try {
+      const wavBlob = await handle.stop();
+      voiceAudioMutation.mutate(wavBlob);
+    } catch (err) {
+      setVoiceError((err as Error).message);
+    }
+  };
+
+  const cancelVoiceRecording = () => {
+    const handle = recordingRef.current;
+    recordingRef.current = null;
+    stopRecordingTimer();
+    setIsRecording(false);
+    setVoiceLevel(0);
+    handle?.cancel();
+  };
+
+  const handleVoiceButtonClick = async () => {
+    if (voiceAudioMutation.isPending) return;
+    if (isRecording) {
+      await finishVoiceRecording();
+      return;
+    }
+
+    setVoiceError(null);
+    if (!canRecordAudio()) {
+      setVoiceError(
+        'Микрофон доступен только на localhost или HTTPS-соединении.'
+      );
+      return;
+    }
+
+    try {
+      const handle = await startVoiceRecording((level) => setVoiceLevel(level));
+      recordingRef.current = handle;
+      setIsRecording(true);
+      setRecordSeconds(0);
+      stopRecordingTimer();
+      let elapsed = 0;
+      recordIntervalRef.current = window.setInterval(() => {
+        elapsed += 1;
+        setRecordSeconds(elapsed);
+        if (elapsed >= 20) {
+          void finishVoiceRecording();
+        }
+      }, 1000);
+    } catch (err) {
+      const msg = (err as Error).message;
+      setVoiceError(
+        msg.toLowerCase().includes('denied') || msg.toLowerCase().includes('permission')
+          ? 'Доступ к микрофону запрещён в браузере - разрешите доступ к микрофону.'
+          : msg
+      );
+    }
+  };
 
   const recordMutation = useMutation({
     mutationFn: (item: RecommendationItem) =>
@@ -323,10 +462,14 @@ export function QuickCalcScreen({
     return slides;
   }, [positiveResults, betterOffer]);
 
-  const scrollToSlide = (index: number) => {
+  const TOP_INITIAL_LIMIT = 3;
+  const hasMoreTop = topSlides.length > TOP_INITIAL_LIMIT && !showAllTop;
+  const visibleSlides = hasMoreTop ? topSlides.slice(0, TOP_INITIAL_LIMIT) : topSlides;
+
+  const scrollToSlide = (index: number, totalCount = visibleSlides.length) => {
     const track = carouselRef.current;
-    if (!track) return;
-    const bounded = Math.max(0, Math.min(index, topSlides.length - 1));
+    if (!track || totalCount <= 0) return;
+    const bounded = Math.max(0, Math.min(index, totalCount - 1));
     const child = track.children[bounded] as HTMLElement | undefined;
     if (child) {
       programmaticTargetRef.current = bounded;
@@ -343,9 +486,17 @@ export function QuickCalcScreen({
     }
   };
 
+  const handleShowAllTop = () => {
+    const nextIndex = visibleSlides.length;
+    setShowAllTop(true);
+    window.requestAnimationFrame(() => {
+      scrollToSlide(nextIndex, topSlides.length);
+    });
+  };
+
   const handleCarouselScroll = () => {
     const track = carouselRef.current;
-    if (!track || track.children.length === 0) return;
+    if (!track || visibleSlides.length === 0) return;
 
     if (programmaticTargetRef.current !== null) {
       const targetIdx = programmaticTargetRef.current;
@@ -363,7 +514,8 @@ export function QuickCalcScreen({
     const scrollLeft = track.scrollLeft;
     let closestIdx = 0;
     let minDiff = Infinity;
-    for (let i = 0; i < track.children.length; i++) {
+    const cardCount = Math.min(visibleSlides.length, track.children.length);
+    for (let i = 0; i < cardCount; i++) {
       const child = track.children[i] as HTMLElement;
       const diff = Math.abs(child.offsetLeft - track.offsetLeft - scrollLeft);
       if (diff < minDiff) {
@@ -577,10 +729,81 @@ export function QuickCalcScreen({
             <h1 className="section-title">Какую карту достать на кассе?</h1>
             <p className="section-subtitle">
               {effectiveScope === 'my_cards'
-                ? 'Выберите магазин, категорию и сумму - подскажем, какой из ваших карт выгоднее оплатить.'
-                : 'Выберите магазин, категорию и сумму - подскажем лучшие карты из каталога.'}
+                ? 'Выберите магазин, сумму или просто скажите голосом - подскажем лучшую вашу карту.'
+                : 'Выберите магазин, сумму или просто скажите голосом - подскажем лучшие карты каталога.'}
             </p>
           </div>
+        </div>
+
+        <div className="voice-assistant-box">
+          <div className="voice-assistant-controls">
+            <button
+              type="button"
+              className={`voice-mic-btn ${
+                isRecording
+                  ? 'is-recording'
+                  : voiceAudioMutation.isPending
+                    ? 'is-processing'
+                    : ''
+              }`}
+              disabled={voiceAudioMutation.isPending}
+              onClick={() => void handleVoiceButtonClick()}
+              style={
+                isRecording
+                  ? ({ '--voice-level': voiceLevel } as CSSProperties)
+                  : undefined
+              }
+            >
+              {voiceAudioMutation.isPending ? (
+                <>
+                  <Loader2 size={19} className="voice-spin" />
+                  <span>Распознаю речь...</span>
+                </>
+              ) : isRecording ? (
+                <>
+                  <Square size={16} fill="currentColor" />
+                  <span>
+                    Готово · 0:{String(recordSeconds).padStart(2, '0')}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Mic size={19} />
+                  <span>Сказать голосом</span>
+                </>
+              )}
+            </button>
+
+            {isRecording && (
+              <button
+                type="button"
+                className="btn btn-outline voice-cancel-btn"
+                onClick={cancelVoiceRecording}
+              >
+                Отмена
+              </button>
+            )}
+          </div>
+
+          {!isRecording && (
+            <div className="voice-hint-text">
+              Например: «Привет, я в Магните, чек на 500 ₽»
+            </div>
+          )}
+
+          {voiceError && (
+            <div className="state-box state-error state-dismissible" role="alert">
+              <span>{voiceError}</span>
+              <button
+                type="button"
+                className="state-close-btn"
+                onClick={() => setVoiceError(null)}
+                aria-label="Скрыть ошибку голосового ввода"
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="calc-grid">
@@ -809,6 +1032,23 @@ export function QuickCalcScreen({
         </div>
       </section>
 
+      {voiceResult && (
+        <div className="voice-result-banner">
+          <div className="voice-result-quote">
+            <Mic size={15} />
+            <span>«{voiceResult.transcript}»</span>
+          </div>
+          <button
+            type="button"
+            className="search-clear-btn"
+            onClick={() => setVoiceResult(null)}
+            aria-label="Скрыть распознанную фразу"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       {paidFeedback && (
         <div className="toast-banner">
           <CheckCircle2 size={18} />
@@ -836,10 +1076,10 @@ export function QuickCalcScreen({
               </span>
               {isFetching && <span className="updating-pill">Обновление...</span>}
             </h2>
-            {recommendation && topSlides.length > 1 && (
+            {recommendation && visibleSlides.length > 1 && (
               <div className="carousel-controls">
                 <span className="carousel-counter">
-                  {activeSlide + 1} / {topSlides.length}
+                  {activeSlide + 1} / {visibleSlides.length}
                 </span>
                 <button
                   type="button"
@@ -854,7 +1094,7 @@ export function QuickCalcScreen({
                   type="button"
                   className="carousel-nav-btn"
                   onClick={() => scrollToSlide(activeSlide + 1)}
-                  disabled={activeSlide >= topSlides.length - 1}
+                  disabled={activeSlide >= visibleSlides.length - 1}
                   aria-label="Следующая карта"
                 >
                   <ChevronRight size={16} />
@@ -887,26 +1127,39 @@ export function QuickCalcScreen({
           {recommendation &&
             recommendation.all_results.length > 0 && (
               <div className={`results-stage ${isFetching ? 'is-fetching' : ''}`}>
-                {topSlides.length > 0 ? (
+                {visibleSlides.length > 0 ? (
                   <>
                     <div
                       ref={carouselRef}
                       className={`rec-carousel-track ${
-                        topSlides.length === 1 ? 'is-single' : ''
+                        visibleSlides.length === 1 && !hasMoreTop ? 'is-single' : ''
                       }`}
                       onScroll={handleCarouselScroll}
                     >
-                      {topSlides.map((slide) =>
+                      {visibleSlides.map((slide) =>
                         slide.kind === 'rec'
                           ? renderRecCard(slide.item)
                           : renderOfferCard(slide.offer)
                       )}
+                      {hasMoreTop && (
+                        <button
+                          type="button"
+                          className="rec-show-all-tile"
+                          onClick={handleShowAllTop}
+                          aria-label={`Показать все карты (${topSlides.length})`}
+                        >
+                          <span className="rec-show-all-arrow">
+                            <ArrowRight size={18} />
+                          </span>
+                          <span className="rec-show-all-label">Показать все</span>
+                        </button>
+                      )}
                     </div>
 
-                    {topSlides.length > 1 && (
+                    {visibleSlides.length > 1 && (
                       <div className="carousel-footer">
                         <div className="carousel-dots" role="tablist" aria-label="Карты топа">
-                          {topSlides.map((slide, idx) => (
+                          {visibleSlides.map((slide, idx) => (
                             <button
                               key={
                                 slide.kind === 'rec'

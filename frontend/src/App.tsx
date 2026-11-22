@@ -192,7 +192,7 @@ export function App() {
                 setActiveTab('my-cards');
               }}
             >
-              <Wallet size={16} /> Мои карты{account ? ` (${myCards.length})` : ''}
+              <Wallet size={16} /> Мои карты
             </button>
             <button
               type="button"
