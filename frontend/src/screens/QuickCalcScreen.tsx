@@ -951,7 +951,7 @@ export function QuickCalcScreen({
                       <ChevronDown size={16} className="show-all-chevron" />
                     </button>
 
-                    {(showZeroCards || topSlides.length === 0) && (
+                    {showZeroCards && (
                       <div className="top3-grid extra-grid">
                         {zeroResults.map(renderRecCard)}
                       </div>
