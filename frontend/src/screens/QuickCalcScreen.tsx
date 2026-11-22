@@ -824,150 +824,144 @@ export function QuickCalcScreen({
       )}
 
       {/* Экран 2: Результаты расчёта */}
-      <section ref={resultsSectionRef} className="results-section">
-        <div className="results-header">
-          <h2 className="section-title">
-            <span
-              key={`${positiveResults.length === 0 ? '0' : positiveResults.length === 1 ? '1' : 'many'}-${effectiveScope}`}
-              className="heading-fade"
-            >
-              {formatTopHeading(positiveResults.length, effectiveScope)}
-            </span>
-            {isFetching && <span className="updating-pill">Обновление...</span>}
-          </h2>
-          {recommendation && topSlides.length > 1 && (
-            <div className="carousel-controls">
-              <span className="carousel-counter">
-                {activeSlide + 1} / {topSlides.length}
+      {isResultsFirst && (
+        <section ref={resultsSectionRef} className="results-section">
+          <div className="results-header">
+            <h2 className="section-title">
+              <span
+                key={`${positiveResults.length === 0 ? '0' : positiveResults.length === 1 ? '1' : 'many'}-${effectiveScope}`}
+                className="heading-fade"
+              >
+                {formatTopHeading(positiveResults.length, effectiveScope)}
               </span>
-              <button
-                type="button"
-                className="carousel-nav-btn"
-                onClick={() => scrollToSlide(activeSlide - 1)}
-                disabled={activeSlide <= 0}
-                aria-label="Предыдущая карта"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button
-                type="button"
-                className="carousel-nav-btn"
-                onClick={() => scrollToSlide(activeSlide + 1)}
-                disabled={activeSlide >= topSlides.length - 1}
-                aria-label="Следующая карта"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
-        </div>
-
-        {Number(committedAmount) <= 0 && (
-          <div className="state-box">
-            Введите сумму покупки больше 0 ₽, чтобы рассчитать кэшбэк.
+              {isFetching && <span className="updating-pill">Обновление...</span>}
+            </h2>
+            {recommendation && topSlides.length > 1 && (
+              <div className="carousel-controls">
+                <span className="carousel-counter">
+                  {activeSlide + 1} / {topSlides.length}
+                </span>
+                <button
+                  type="button"
+                  className="carousel-nav-btn"
+                  onClick={() => scrollToSlide(activeSlide - 1)}
+                  disabled={activeSlide <= 0}
+                  aria-label="Предыдущая карта"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="carousel-nav-btn"
+                  onClick={() => scrollToSlide(activeSlide + 1)}
+                  disabled={activeSlide >= topSlides.length - 1}
+                  aria-label="Следующая карта"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
           </div>
-        )}
 
-        {error && (
-          <div className="state-box state-error">
-            Ошибка расчёта: {(error as Error).message}
-          </div>
-        )}
-
-        {Number(committedAmount) > 0 &&
-          recommendation &&
-          recommendation.all_results.length === 0 && (
-            <div className="state-box">
-              В разделе «Мои карты» пока пусто.{' '}
-              <button
-                type="button"
-                className="link-btn"
-                onClick={onGoToMyCards}
-              >
-                Добавьте свои карты
-              </button>
-              , чтобы увидеть расчёт кэшбэка по ним.
+          {error && (
+            <div className="state-box state-error">
+              Ошибка расчёта: {(error as Error).message}
             </div>
           )}
 
-        {Number(committedAmount) > 0 &&
-          recommendation &&
-          recommendation.all_results.length > 0 && (
-            <div className={`results-stage ${isFetching ? 'is-fetching' : ''}`}>
-              {topSlides.length > 0 ? (
-                <>
-                  <div
-                    ref={carouselRef}
-                    className={`rec-carousel-track ${
-                      topSlides.length === 1 ? 'is-single' : ''
-                    }`}
-                    onScroll={handleCarouselScroll}
-                  >
-                    {topSlides.map((slide) =>
-                      slide.kind === 'rec'
-                        ? renderRecCard(slide.item)
-                        : renderOfferCard(slide.offer)
+          {recommendation &&
+            recommendation.all_results.length === 0 && (
+              <div className="state-box">
+                В разделе «Мои карты» пока пусто.{' '}
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={onGoToMyCards}
+                >
+                  Добавьте свои карты
+                </button>
+                , чтобы увидеть расчёт кэшбэка по ним.
+              </div>
+            )}
+
+          {recommendation &&
+            recommendation.all_results.length > 0 && (
+              <div className={`results-stage ${isFetching ? 'is-fetching' : ''}`}>
+                {topSlides.length > 0 ? (
+                  <>
+                    <div
+                      ref={carouselRef}
+                      className={`rec-carousel-track ${
+                        topSlides.length === 1 ? 'is-single' : ''
+                      }`}
+                      onScroll={handleCarouselScroll}
+                    >
+                      {topSlides.map((slide) =>
+                        slide.kind === 'rec'
+                          ? renderRecCard(slide.item)
+                          : renderOfferCard(slide.offer)
+                      )}
+                    </div>
+
+                    {topSlides.length > 1 && (
+                      <div className="carousel-footer">
+                        <div className="carousel-dots" role="tablist" aria-label="Карты топа">
+                          {topSlides.map((slide, idx) => (
+                            <button
+                              key={
+                                slide.kind === 'rec'
+                                  ? slide.item.card_id
+                                  : `offer-${slide.offer.card_id}`
+                              }
+                              type="button"
+                              role="tab"
+                              aria-selected={idx === activeSlide}
+                              aria-label={
+                                slide.kind === 'rec'
+                                  ? `${idx + 1} место: ${slide.item.card_name}`
+                                  : `Рекомендация: ${slide.offer.card_name}`
+                              }
+                              className={`carousel-dot ${idx === activeSlide ? 'active' : ''}`}
+                              onClick={() => scrollToSlide(idx)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="state-box">
+                    По этой категории и сумме карты с положительным кэшбэком (+) не найдены.
+                  </div>
+                )}
+
+                {zeroResults.length > 0 && (
+                  <div className="zero-cards-wrap">
+                    <button
+                      type="button"
+                      className={`show-all-btn ${showZeroCards ? 'expanded' : ''}`}
+                      onClick={() => setShowZeroCards((v) => !v)}
+                      aria-expanded={showZeroCards}
+                    >
+                      <span>
+                        {showZeroCards
+                          ? 'Скрыть карты без кэшбэка'
+                          : `Карты с 0 ₽ (${zeroResults.length})`}
+                      </span>
+                      <ChevronDown size={16} className="show-all-chevron" />
+                    </button>
+
+                    {(showZeroCards || topSlides.length === 0) && (
+                      <div className="top3-grid extra-grid">
+                        {zeroResults.map(renderRecCard)}
+                      </div>
                     )}
                   </div>
-
-                  {topSlides.length > 1 && (
-                    <div className="carousel-footer">
-                      <div className="carousel-dots" role="tablist" aria-label="Карты топа">
-                        {topSlides.map((slide, idx) => (
-                          <button
-                            key={
-                              slide.kind === 'rec'
-                                ? slide.item.card_id
-                                : `offer-${slide.offer.card_id}`
-                            }
-                            type="button"
-                            role="tab"
-                            aria-selected={idx === activeSlide}
-                            aria-label={
-                              slide.kind === 'rec'
-                                ? `${idx + 1} место: ${slide.item.card_name}`
-                                : `Рекомендация: ${slide.offer.card_name}`
-                            }
-                            className={`carousel-dot ${idx === activeSlide ? 'active' : ''}`}
-                            onClick={() => scrollToSlide(idx)}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="state-box">
-                  По этой категории и сумме карты с положительным кэшбэком (+) не найдены.
-                </div>
-              )}
-
-              {zeroResults.length > 0 && (
-                <div className="zero-cards-wrap">
-                  <button
-                    type="button"
-                    className={`show-all-btn ${showZeroCards ? 'expanded' : ''}`}
-                    onClick={() => setShowZeroCards((v) => !v)}
-                    aria-expanded={showZeroCards}
-                  >
-                    <span>
-                      {showZeroCards
-                        ? 'Скрыть карты без кэшбэка'
-                        : `Карты с 0 ₽ (${zeroResults.length})`}
-                    </span>
-                    <ChevronDown size={16} className="show-all-chevron" />
-                  </button>
-
-                  {(showZeroCards || topSlides.length === 0) && (
-                    <div className="top3-grid extra-grid">
-                      {zeroResults.map(renderRecCard)}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-      </section>
+                )}
+              </div>
+            )}
+        </section>
+      )}
     </div>
   );
 }
