@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="100%" height="100%">
+  <!-- Deep Forest Emerald Background (#043927) -->
+  <rect width="256" height="256" rx="48" fill="#043927" />
+
+  <!-- Card 3 (Bottom-Left, Muted Teal #297260) -->
+  <g>
+    <rect x="48" y="114" width="112" height="74" rx="12" fill="#297260" />
+    <!-- Magnetic Stripe Cutout -->
+    <rect x="48" y="128" width="30" height="14" fill="#043927" />
+  </g>
+
+  <!-- Dark Cutout Outline for Card 2 -->
+  <rect x="68" y="86" width="120" height="82" rx="16" fill="#043927" />
+
+  <!-- Card 2 (Middle, Rich Emerald #05A66B) -->
+  <g>
+    <rect x="74" y="92" width="112" height="74" rx="12" fill="#05A66B" />
+    <!-- Magnetic Stripe Cutout -->
+    <rect x="74" y="106" width="30" height="14" fill="#043927" />
+  </g>
+
+  <!-- Dark Cutout Outline for Card 1 -->
+  <rect x="96" y="62" width="120" height="84" rx="16" fill="#043927" />
+
+  <!-- Card 1 (Top-Right Winning Card, Neon Mint #63F29B) -->
+  <rect x="102" y="68" width="108" height="76" rx="12" fill="#63F29B" />
+
+  <!-- Clean Geometric Russian Ruble Symbol (₽) Centered on Top Card -->
+  <g fill="none" stroke="#043927" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter">
+    <!-- Vertical stem -->
+    <line x1="145" y1="88" x2="145" y2="126" />
+    <!-- Rounded bowl of ₽ -->
+    <path d="M 145 88 L 161 88 C 169 88, 174 92.5, 174 99 C 174 105.5, 169 110, 161 110 L 138 110" />
+    <!-- Lower horizontal crossbar -->
+    <line x1="138" y1="119" x2="162" y2="119" />
+  </g>
+</svg>

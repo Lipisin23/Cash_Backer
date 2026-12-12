@@ -1,0 +1,28 @@
+[project]
+name = "cashbacker-backend"
+version = "0.1.0"
+description = "Cashback recommendation backend for CashBacker (Sovetnik)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.32,<1",
+  "pydantic[email]>=2.6,<3",
+  "pydantic-settings>=2.6,<3",
+  "pwdlib[argon2]>=0.2,<1",
+  "sqlalchemy>=2.0,<3",
+  "psycopg[binary]>=3.2,<4",
+  "prometheus-client>=0.21,<1",
+  "python-multipart>=0.0.12,<1",
+  "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "httpx>=0.27,<1"]
+voice = ["onnx-asr[cpu,hub]>=0.12,<1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.setuptools.packages.find]
+include = ["app*"]

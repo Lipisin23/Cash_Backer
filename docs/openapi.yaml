@@ -1,0 +1,2112 @@
+openapi: 3.1.0
+info:
+  title: CashBacker («Советник») API
+  description: 'REST API сервиса **CashBacker («Советник»)** — калькулятор подбора
+    банковских карт с максимальным кэшбэком.
+
+
+    ### Аутентификация
+
+    - Для работы с кошельком (`/api/v1/my-cards`), статистикой (`/api/v1/stats`),
+    аккаунтом (`/api/v1/auth/me`, `/api/v1/auth/logout`) и режимом `scope="my_cards"`
+    в `/api/v1/recommendations` используется `HttpOnly` cookie **`session_token`**.
+
+    - Cookie устанавливается автоматически сервером при вызове `POST /api/v1/auth/register`
+    или `POST /api/v1/auth/login`.
+
+    - При тестировании в Swagger UI достаточно выполнить вход через `/api/v1/auth/login`
+    (браузер автоматически сохранит cookie для последующих запросов).
+
+
+    ### Правила расчёта кэшбэка
+
+    - Округление: **`FLOOR_RUB`** (отбрасывание копеек до целого рубля вниз).
+
+    - Учитываются сроки действия правил (`valid_from` / `valid_to`), минимальная сумма
+    чека, необходимость ежемесячного выбора категории и остаток месячного лимита.
+
+    - Если прямая категория не поддерживается или не выбрана, применяется базовая
+    ставка `ALL_PURCHASES` (если предусмотрена условиями карты).'
+  version: 0.1.0
+servers:
+- url: /
+  description: Текущий сервер
+paths:
+  /api/v1/auth/register:
+    post:
+      tags:
+      - auth
+      summary: Регистрация аккаунта
+      description: Создаёт новый аккаунт пользователя с хэшированием пароля (Argon2),
+        открывает сессию и устанавливает `HttpOnly` cookie `session_token`.
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountOut'
+        '409':
+          description: Email уже зарегистрирован или сессия уже авторизована
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Невалидный email или слабый пароль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '429':
+          description: Превышен лимит попыток регистрации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+      security:
+      - CookieAuth: []
+      - {}
+  /api/v1/auth/login:
+    post:
+      tags:
+      - auth
+      summary: Вход в аккаунт
+      description: Проверяет email и пароль, создаёт новую серверную сессию и устанавливает
+        `HttpOnly` cookie `session_token`. После 5 неудачных попыток с одного IP+email
+        активируется временная блокировка на 5 минут.
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountOut'
+        '401':
+          description: Неверный email или пароль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '429':
+          description: Превышен лимит запросов или аккаунт временно заблокирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - auth
+      summary: Выход из аккаунта
+      description: Отзывает текущую серверную сессию в БД и удаляет cookie `session_token`.
+      operationId: logout_api_v1_auth_logout_post
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: Требуется активная сессия
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CookieAuth: []
+  /api/v1/auth/me:
+    get:
+      tags:
+      - auth
+      summary: Текущий пользователь
+      description: Возвращает данные авторизованного пользователя по активной cookie-сессии.
+      operationId: me_api_v1_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountOut'
+        '401':
+          description: Сессия отсутствует или истекла
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CookieAuth: []
+    delete:
+      tags:
+      - auth
+      summary: Удаление аккаунта
+      description: Безвозвратно удаляет аккаунт пользователя, его карты, лимиты, статистику
+        и сессии после подтверждения пароля.
+      operationId: delete_account_api_v1_auth_me_delete
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountRequest'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: Неверный пароль или отсутствует активная сессия
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '429':
+          description: Превышено количество неудачных попыток подтверждения пароля
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CookieAuth: []
+  /api/v1/categories:
+    get:
+      tags:
+      - catalog
+      summary: Список категорий покупок
+      description: Возвращает все доступные категории покупок (включая базовую категорию
+        `ALL_PURCHASES`).
+      operationId: categories_api_v1_categories_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CategoryOut'
+                type: array
+                title: Response Categories Api V1 Categories Get
+  /api/v1/cards:
+    get:
+      tags:
+      - catalog
+      summary: Каталог банковских карт
+      description: Возвращает список активных карт с фильтрацией по категории, банку
+        и поисковому запросу.
+      operationId: cards_api_v1_cards_get
+      parameters:
+      - name: category_code
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+          description: Фильтр по коду категории с активным правилом (например, `SUPERMARKETS`)
+          title: Category Code
+        description: Фильтр по коду категории с активным правилом (например, `SUPERMARKETS`)
+      - name: bank_slug
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+          description: Фильтр по slug банка (например, `t-bank`, `vtb`)
+          title: Bank Slug
+        description: Фильтр по slug банка (например, `t-bank`, `vtb`)
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: Поиск по названию карты или банка
+          title: Search
+        description: Поиск по названию карты или банка
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CardSummaryOut'
+                title: Response Cards Api V1 Cards Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/cards/{card_id}:
+    get:
+      tags:
+      - catalog
+      summary: Детальная информация о карте
+      description: Возвращает полную карточку карты с актуальными на текущую дату
+        правилами кэшбэка.
+      operationId: card_api_v1_cards__card_id__get
+      parameters:
+      - name: card_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Числовой ID или slug карты (например, `tbank-black`)
+          title: Card Id
+        description: Числовой ID или slug карты (например, `tbank-black`)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardDetailOut'
+        '404':
+          description: Карта не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/recommendations:
+    post:
+      tags:
+      - recommendations
+      summary: Расчёт и подбор лучших карт
+      description: Рассчитывает кэшбэк для заданной категории и суммы покупки (округление
+        `FLOOR_RUB`, учёт минимального чека, выбранных категорий и остатка месячного
+        лимита). В режиме `scope='my_cards'` требует активную cookie-сессию и дополнительно
+        возвращает `better_catalog_offer`, если в каталоге есть более выгодная карта.
+      operationId: recommendations_api_v1_recommendations_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecommendationRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationOut'
+        '401':
+          description: Для режима scope='my_cards' требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '404':
+          description: Указанная категория не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CookieAuth: []
+      - {}
+  /api/v1/my-cards:
+    get:
+      tags:
+      - wallet
+      summary: Список карт пользователя
+      description: Возвращает все карты в кошельке текущего пользователя с выбранными
+        категориями и лимитами за текущий месяц.
+      operationId: my_cards_api_v1_my_cards_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/UserCardOut'
+                type: array
+                title: Response My Cards Api V1 My Cards Get
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CookieAuth: []
+    post:
+      tags:
+      - wallet
+      summary: Добавить карту в кошелёк
+      description: Добавляет карту из каталога в кошелёк пользователя (идемпотентно,
+        если карта уже добавлена).
+      operationId: add_my_card_api_v1_my_cards_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyCardCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/UserCardOut'
+                type: array
+                title: Response Add My Card Api V1 My Cards Post
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '404':
+          description: Карта не найдена в каталоге
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Превышен лимит выбираемых категорий или неизвестный код категории
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+      security:
+      - CookieAuth: []
+  /api/v1/my-cards/{item_id}:
+    delete:
+      tags:
+      - wallet
+      summary: Удалить карту из кошелька
+      description: Удаляет карту из кошелька пользователя по ID записи кошелька, ID
+        карты или slug карты.
+      operationId: delete_my_card_api_v1_my_cards__item_id__delete
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: ID записи в кошельке, ID карты или slug карты
+          title: Item Id
+        description: ID записи в кошельке, ID карты или slug карты
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserCardOut'
+                title: Response Delete My Card Api V1 My Cards  Item Id  Delete
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '404':
+          description: Карта в кошельке не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CookieAuth: []
+  /api/v1/my-cards/{user_card_id}:
+    patch:
+      tags:
+      - wallet
+      summary: Обновить выбранные категории карты
+      description: Устанавливает список выбранных на текущий месяц категорий для карты
+        в кошельке.
+      operationId: update_my_card_categories_api_v1_my_cards__user_card_id__patch
+      parameters:
+      - name: user_card_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Числовой ID записи карты в кошельке (`UserCardOut.id`)
+          title: User Card Id
+        description: Числовой ID записи карты в кошельке (`UserCardOut.id`)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyCardCategoriesPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserCardOut'
+                title: Response Update My Card Categories Api V1 My Cards  User Card
+                  Id  Patch
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '404':
+          description: Карта в кошельке не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Превышено max_selected_categories или указан неизвестный код
+            категории
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+      security:
+      - CookieAuth: []
+  /api/v1/my-cards/{user_card_id}/limit:
+    patch:
+      tags:
+      - wallet
+      summary: Обновить использованный месячный лимит
+      description: Вручную обновляет сумму уже накопленного кэшбэка за текущий месяц
+        (`YYYY-MM`) по карте пользователя.
+      operationId: update_limit_api_v1_my_cards__user_card_id__limit_patch
+      parameters:
+      - name: user_card_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Числовой ID записи карты в кошельке (`UserCardOut.id`)
+          title: User Card Id
+        description: Числовой ID записи карты в кошельке (`UserCardOut.id`)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LimitPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserCardOut'
+                title: Response Update Limit Api V1 My Cards  User Card Id  Limit
+                  Patch
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '404':
+          description: Карта в кошельке не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CookieAuth: []
+  /api/v1/stats:
+    get:
+      tags:
+      - stats
+      summary: Статистика кэшбэка за текущий месяц
+      description: Возвращает суммарные траты, начисленный кэшбэк и историю последних
+        покупок пользователя за текущий месяц (`YYYY-MM`).
+      operationId: get_stats_api_v1_stats_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyStatsOut'
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CookieAuth: []
+    post:
+      tags:
+      - stats
+      summary: Зафиксировать покупку
+      description: Сохраняет покупку в историю текущего месяца и увеличивает использованный
+        месячный лимит кэшбэка по карте (если карта добавлена в кошелёк). Размер кэшбэка
+        всегда вычисляется сервером по актуальным правилам карты.
+      operationId: record_purchase_api_v1_stats_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseStatCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyStatsOut'
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '404':
+          description: Карта не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Некорректный код категории или сумма покупки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+      security:
+      - CookieAuth: []
+  /api/v1/voice/status:
+    get:
+      tags:
+      - voice
+      summary: Статус локального голосового модуля
+      description: Сообщает, доступна ли локальная STT-модель (faster-whisper) и настроена
+        ли локальная LLM (Qwen).
+      operationId: voice_status_api_v1_voice_status_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceStatusOut'
+  /api/v1/voice/parse-text:
+    post:
+      tags:
+      - voice
+      summary: Разбор текстовой команды покупки
+      description: Извлекает магазин/бренд, категорию кэшбэка и сумму покупки в рублях
+        из свободной фразы на русском языке.
+      operationId: voice_parse_text_api_v1_voice_parse_text_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceTextParseRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceParseOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/voice/parse:
+    post:
+      tags:
+      - voice
+      summary: Распознать голос и извлечь параметры покупки
+      description: Принимает аудиофайл (WAV/WebM/MP4/OGG/MP3), распознаёт речь локальной
+        моделью Whisper (`faster-whisper`) и автоматически определяет магазин, категорию
+        и сумму чека.
+      operationId: voice_parse_audio_api_v1_voice_parse_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_voice_parse_audio_api_v1_voice_parse_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceParseOut'
+        '400':
+          description: Некорректный или неподдерживаемый аудиофайл
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Речь не распознана или запись пустая
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '503':
+          description: Локальная STT-модель недоступна на сервере
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+  /health:
+    get:
+      tags:
+      - system
+      summary: Проверка готовности сервиса
+      description: Выполняет пробный запрос к базе данных (`SELECT 1`) и возвращает
+        статус сервиса.
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOut'
+        '503':
+          description: База данных недоступна (статус `degraded`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOut'
+components:
+  schemas:
+    AccountOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Идентификатор пользователя
+          examples:
+          - '1'
+        email:
+          type: string
+          title: Email
+          description: Нормализованный email пользователя
+          examples:
+          - user@example.com
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: Дата и время создания аккаунта (UTC)
+      type: object
+      required:
+      - id
+      - email
+      - created_at
+      title: AccountOut
+    BankOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Идентификатор банка
+          examples:
+          - '1'
+        slug:
+          type: string
+          title: Slug
+          description: Уникальный slug банка
+          examples:
+          - t-bank
+        name:
+          type: string
+          title: Name
+          description: Название банка
+          examples:
+          - Т-Банк
+        accent_color:
+          type: string
+          title: Accent Color
+          description: Фирменный HEX-цвет банка
+          examples:
+          - '#f5c518'
+      type: object
+      required:
+      - id
+      - slug
+      - name
+      - accent_color
+      title: BankOut
+    BetterCatalogOfferOut:
+      properties:
+        card_id:
+          type: string
+          title: Card Id
+          description: Идентификатор более выгодной карты из каталога
+          examples:
+          - '2'
+        card_name:
+          type: string
+          title: Card Name
+          description: Название карты
+          examples:
+          - T-Bank Black
+        bank_name:
+          type: string
+          title: Bank Name
+          description: Название банка
+          examples:
+          - Т-Банк
+        cashback_rub:
+          type: string
+          title: Cashback Rub
+          description: Ожидаемый кэшбэк по этой карте (₽)
+          examples:
+          - '250'
+        delta_rub:
+          type: string
+          title: Delta Rub
+          description: Дополнительная выгода по сравнению с лучшей картой пользователя
+            (₽)
+          examples:
+          - '75'
+        applied_rate_percent:
+          type: string
+          title: Applied Rate Percent
+          description: Ставка кэшбэка (%)
+          examples:
+          - '10.00'
+        apply_url:
+          type: string
+          title: Apply Url
+          description: Ссылка на оформление карты
+          examples:
+          - https://www.tbank.ru/cards/debit-cards/tinkoff-black/
+      type: object
+      required:
+      - card_id
+      - card_name
+      - bank_name
+      - cashback_rub
+      - delta_rub
+      - applied_rate_percent
+      - apply_url
+      title: BetterCatalogOfferOut
+    Body_voice_parse_audio_api_v1_voice_parse_post:
+      properties:
+        audio:
+          type: string
+          contentMediaType: application/octet-stream
+          title: Audio
+          description: Аудиозапись голосовой команды
+      type: object
+      required:
+      - audio
+      title: Body_voice_parse_audio_api_v1_voice_parse_post
+    CardDetailOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Идентификатор карты
+          examples:
+          - '1'
+        slug:
+          type: string
+          title: Slug
+          description: Уникальный slug карты
+          examples:
+          - apelsinovaya-x5
+        name:
+          type: string
+          title: Name
+          description: Название карты
+          examples:
+          - Апельсиновая карта (X5)
+        bank:
+          $ref: '#/components/schemas/BankOut'
+          description: Информация о банке-эмитенте
+        apply_url:
+          type: string
+          title: Apply Url
+          description: Ссылка на страницу оформления карты на сайте банка
+          examples:
+          - https://alfabank.ru/everyday/debit-cards/apelsin/
+        is_active:
+          type: boolean
+          title: Is Active
+          description: Активна ли карта в каталоге
+          examples:
+          - true
+        requires_category_selection:
+          type: boolean
+          title: Requires Category Selection
+          description: Требует ли карта выбора любимых категорий на месяц
+          examples:
+          - true
+        max_selected_categories:
+          type: integer
+          title: Max Selected Categories
+          description: Максимум выбираемых категорий на месяц
+          examples:
+          - 3
+        reward_label:
+          type: string
+          title: Reward Label
+          description: Тип начисления вознаграждения (рубли, баллы и т.п.)
+          examples:
+          - Баллы «Апельсинки» (10 = 1 ₽)
+        is_cash_rub:
+          type: boolean
+          title: Is Cash Rub
+          description: True, если кэшбэк начисляется чистыми рублями
+          examples:
+          - false
+        highlights:
+          type: string
+          title: Highlights
+          description: Краткое описание ключевых преимуществ карты
+          examples:
+          - 7% в Пятёрочке и Перекрёстке + 3 категории на выбор.
+        caveats:
+          items:
+            type: string
+          type: array
+          title: Caveats
+          description: Важные ограничения и сноски по условиям карты
+          examples:
+          - - Минимальный чек - от 100 ₽
+        top_categories:
+          items:
+            $ref: '#/components/schemas/TopCategoryOut'
+          type: array
+          title: Top Categories
+          description: До 3 активных категорий с наибольшей ставкой
+        rules:
+          items:
+            $ref: '#/components/schemas/CashbackRuleOut'
+          type: array
+          title: Rules
+          description: Список актуальных на сегодня правил кэшбэка
+        expired_rules_count:
+          type: integer
+          title: Expired Rules Count
+          description: Количество скрытых истёкших/будущих правил карты
+          examples:
+          - 0
+      type: object
+      required:
+      - id
+      - slug
+      - name
+      - bank
+      - apply_url
+      - is_active
+      - requires_category_selection
+      - max_selected_categories
+      - reward_label
+      - is_cash_rub
+      - highlights
+      - caveats
+      - top_categories
+      - rules
+      - expired_rules_count
+      title: CardDetailOut
+    CardSummaryOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Идентификатор карты
+          examples:
+          - '1'
+        slug:
+          type: string
+          title: Slug
+          description: Уникальный slug карты
+          examples:
+          - apelsinovaya-x5
+        name:
+          type: string
+          title: Name
+          description: Название карты
+          examples:
+          - Апельсиновая карта (X5)
+        bank:
+          $ref: '#/components/schemas/BankOut'
+          description: Информация о банке-эмитенте
+        apply_url:
+          type: string
+          title: Apply Url
+          description: Ссылка на страницу оформления карты на сайте банка
+          examples:
+          - https://alfabank.ru/everyday/debit-cards/apelsin/
+        is_active:
+          type: boolean
+          title: Is Active
+          description: Активна ли карта в каталоге
+          examples:
+          - true
+        requires_category_selection:
+          type: boolean
+          title: Requires Category Selection
+          description: Требует ли карта выбора любимых категорий на месяц
+          examples:
+          - true
+        max_selected_categories:
+          type: integer
+          title: Max Selected Categories
+          description: Максимум выбираемых категорий на месяц
+          examples:
+          - 3
+        reward_label:
+          type: string
+          title: Reward Label
+          description: Тип начисления вознаграждения (рубли, баллы и т.п.)
+          examples:
+          - Баллы «Апельсинки» (10 = 1 ₽)
+        is_cash_rub:
+          type: boolean
+          title: Is Cash Rub
+          description: True, если кэшбэк начисляется чистыми рублями
+          examples:
+          - false
+        highlights:
+          type: string
+          title: Highlights
+          description: Краткое описание ключевых преимуществ карты
+          examples:
+          - 7% в Пятёрочке и Перекрёстке + 3 категории на выбор.
+        caveats:
+          items:
+            type: string
+          type: array
+          title: Caveats
+          description: Важные ограничения и сноски по условиям карты
+          examples:
+          - - Минимальный чек - от 100 ₽
+        top_categories:
+          items:
+            $ref: '#/components/schemas/TopCategoryOut'
+          type: array
+          title: Top Categories
+          description: До 3 активных категорий с наибольшей ставкой
+      type: object
+      required:
+      - id
+      - slug
+      - name
+      - bank
+      - apply_url
+      - is_active
+      - requires_category_selection
+      - max_selected_categories
+      - reward_label
+      - is_cash_rub
+      - highlights
+      - caveats
+      - top_categories
+      title: CardSummaryOut
+    CashbackRuleOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Идентификатор правила кэшбэка
+          examples:
+          - '12'
+        card_id:
+          type: string
+          title: Card Id
+          description: Идентификатор карты
+          examples:
+          - '2'
+        category_code:
+          type: string
+          title: Category Code
+          description: Код категории покупки
+          examples:
+          - SUPERMARKETS
+        category_name:
+          type: string
+          title: Category Name
+          description: Название категории
+          examples:
+          - Супермаркеты
+        rate_percent:
+          type: string
+          title: Rate Percent
+          description: Ставка кэшбэка в процентах (формат с 2 знаками после запятой)
+          examples:
+          - '5.00'
+        monthly_limit_rub:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Monthly Limit Rub
+          description: Месячный лимит кэшбэка в рублях или null, если лимит не ограничен
+          examples:
+          - '3000.00'
+        min_purchase_rub:
+          type: string
+          title: Min Purchase Rub
+          description: Минимальная сумма одной покупки для начисления кэшбэка
+          examples:
+          - '100.00'
+        rounding_mode:
+          type: string
+          title: Rounding Mode
+          description: Режим округления кэшбэка
+          examples:
+          - FLOOR_RUB
+        valid_from:
+          type: string
+          format: date
+          title: Valid From
+          description: Дата начала действия правила
+          examples:
+          - '2026-01-01'
+        valid_to:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Valid To
+          description: Дата окончания действия правила (не включительно) или null
+            для бессрочного
+          examples:
+          - null
+        requires_monthly_selection:
+          type: boolean
+          title: Requires Monthly Selection
+          description: Требуется ли ежемесячный выбор категории в приложении банка
+          examples:
+          - true
+        rule_hash:
+          type: string
+          title: Rule Hash
+          description: SHA-256 хэш правила для версионирования
+          examples:
+          - 9a3c1f...
+      type: object
+      required:
+      - id
+      - card_id
+      - category_code
+      - category_name
+      - rate_percent
+      - monthly_limit_rub
+      - min_purchase_rub
+      - rounding_mode
+      - valid_from
+      - valid_to
+      - requires_monthly_selection
+      - rule_hash
+      title: CashbackRuleOut
+    CategoryOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Идентификатор категории
+          examples:
+          - '1'
+        code:
+          type: string
+          title: Code
+          description: Системный код категории
+          examples:
+          - SUPERMARKETS
+        name:
+          type: string
+          title: Name
+          description: Отображаемое название категории
+          examples:
+          - Супермаркеты
+        icon:
+          type: string
+          title: Icon
+          description: Имя иконки на фронтенде
+          examples:
+          - shopping-cart
+        is_fallback:
+          type: boolean
+          title: Is Fallback
+          description: Признак базовой категории «Все покупки» (fallback)
+          examples:
+          - false
+      type: object
+      required:
+      - id
+      - code
+      - name
+      - icon
+      - is_fallback
+      title: CategoryOut
+    DeleteAccountRequest:
+      properties:
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          description: Текущий пароль для подтверждения удаления аккаунта
+          examples:
+          - StrongPass123!
+      type: object
+      required:
+      - password
+      title: DeleteAccountRequest
+    ErrorOut:
+      properties:
+        detail:
+          type: string
+          title: Detail
+          description: Описание ошибки
+          examples:
+          - session required
+      type: object
+      required:
+      - detail
+      title: ErrorOut
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthChecksOut:
+      properties:
+        database:
+          $ref: '#/components/schemas/HealthDatabaseCheckOut'
+          description: Проверка базы данных
+      type: object
+      required:
+      - database
+      title: HealthChecksOut
+    HealthDatabaseCheckOut:
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - error
+          title: Status
+          description: Состояние подключения к базе данных
+          examples:
+          - ok
+        latency_ms:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latency Ms
+          description: Задержка выполнения SELECT 1 в миллисекундах (присутствует
+            при status='ok')
+          examples:
+          - 0.84
+      type: object
+      required:
+      - status
+      title: HealthDatabaseCheckOut
+    HealthOut:
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          title: Status
+          description: Общий статус готовности сервиса
+          examples:
+          - ok
+        version:
+          type: string
+          title: Version
+          description: Версия API сервиса
+          examples:
+          - 0.1.0
+        checks:
+          $ref: '#/components/schemas/HealthChecksOut'
+          description: Детальные проверки зависимостей
+      type: object
+      required:
+      - status
+      - version
+      - checks
+      title: HealthOut
+    LimitPatch:
+      properties:
+        used_cashback_rub:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          title: Used Cashback Rub
+          description: Уже накопленный кэшбэк за текущий месяц в рублях (>= 0)
+          examples:
+          - '1250.00'
+      type: object
+      required:
+      - used_cashback_rub
+      title: LimitPatch
+    LoginRequest:
+      properties:
+        email:
+          type: string
+          maxLength: 320
+          format: email
+          title: Email
+          description: Email пользователя
+          examples:
+          - user@example.com
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          description: Пароль от аккаунта
+          examples:
+          - StrongPass123!
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    MonthlyStatsOut:
+      properties:
+        period_ym:
+          type: string
+          title: Period Ym
+          description: Месяц статистики в формате YYYY-MM
+          examples:
+          - 2026-11
+        total_cashback_rub:
+          type: string
+          title: Total Cashback Rub
+          description: Суммарный кэшбэк за месяц (₽)
+          examples:
+          - '420.00'
+        total_spent_rub:
+          type: string
+          title: Total Spent Rub
+          description: Суммарные траты за месяц (₽)
+          examples:
+          - '8500.00'
+        purchases_count:
+          type: integer
+          title: Purchases Count
+          description: Количество зафиксированных покупок за месяц
+          examples:
+          - 4
+        recent_purchases:
+          items:
+            $ref: '#/components/schemas/PurchaseStatEntryOut'
+          type: array
+          title: Recent Purchases
+          description: Список последних покупок за месяц
+      type: object
+      required:
+      - period_ym
+      - total_cashback_rub
+      - total_spent_rub
+      - purchases_count
+      - recent_purchases
+      title: MonthlyStatsOut
+    MyCardCategoriesPatch:
+      properties:
+        selected_category_codes:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Selected Category Codes
+          description: Новый список кодов выбранных категорий (в пределах max_selected_categories
+            карты)
+          examples:
+          - - SUPERMARKETS
+            - TAXI
+      type: object
+      title: MyCardCategoriesPatch
+    MyCardCreate:
+      properties:
+        card_id:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Card Id
+          description: Числовой ID или slug карты из каталога
+          examples:
+          - tbank-black
+        custom_label:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Custom Label
+          description: Пользовательское название карты (опционально)
+          examples:
+          - Зарплатная Т-Банк
+        selected_category_codes:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Selected Category Codes
+          description: Список кодов выбранных на месяц повышенных категорий
+          examples:
+          - - SUPERMARKETS
+            - CAFE
+      type: object
+      required:
+      - card_id
+      title: MyCardCreate
+    PurchaseStatCreate:
+      properties:
+        card_id:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Card Id
+          description: Числовой ID или slug карты
+          examples:
+          - tbank-black
+        category_code:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Category Code
+          description: Код категории покупки
+          examples:
+          - SUPERMARKETS
+        amount_rub:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+          title: Amount Rub
+          description: Сумма покупки в рублях (> 0)
+          examples:
+          - '2000.00'
+        cashback_rub:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Cashback Rub
+          description: Опциональное поле клиента (игнорируется — сервер пересчитывает
+            кэшбэк по правилам карты)
+          examples:
+          - null
+      type: object
+      required:
+      - card_id
+      - category_code
+      - amount_rub
+      title: PurchaseStatCreate
+    PurchaseStatEntryOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Идентификатор записи о покупке
+          examples:
+          - '42'
+        card_id:
+          type: string
+          title: Card Id
+          description: Идентификатор карты
+          examples:
+          - '2'
+        card_name:
+          type: string
+          title: Card Name
+          description: Название карты
+          examples:
+          - T-Bank Black
+        bank_name:
+          type: string
+          title: Bank Name
+          description: Название банка
+          examples:
+          - Т-Банк
+        category_code:
+          type: string
+          title: Category Code
+          description: Код категории
+          examples:
+          - SUPERMARKETS
+        category_name:
+          type: string
+          title: Category Name
+          description: Название категории
+          examples:
+          - Супермаркеты
+        amount_rub:
+          type: string
+          title: Amount Rub
+          description: Сумма покупки (₽)
+          examples:
+          - '2000.00'
+        cashback_rub:
+          type: string
+          title: Cashback Rub
+          description: Начисленный кэшбэк (₽)
+          examples:
+          - '140.00'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: Дата и время фиксации покупки (UTC)
+      type: object
+      required:
+      - id
+      - card_id
+      - card_name
+      - bank_name
+      - category_code
+      - category_name
+      - amount_rub
+      - cashback_rub
+      - created_at
+      title: PurchaseStatEntryOut
+    RecommendationItem:
+      properties:
+        rank:
+          type: integer
+          title: Rank
+          description: Место в рейтинге (начиная с 1)
+          examples:
+          - 1
+        card_id:
+          type: string
+          title: Card Id
+          description: Идентификатор карты
+          examples:
+          - '1'
+        card_slug:
+          type: string
+          title: Card Slug
+          description: Slug карты
+          examples:
+          - apelsinovaya-x5
+        card_name:
+          type: string
+          title: Card Name
+          description: Название карты
+          examples:
+          - Апельсиновая карта (X5)
+        bank_name:
+          type: string
+          title: Bank Name
+          description: Название банка
+          examples:
+          - Альфа-Банк
+        bank_slug:
+          type: string
+          title: Bank Slug
+          description: Slug банка
+          examples:
+          - alfa
+        bank_accent:
+          type: string
+          title: Bank Accent
+          description: HEX-цвет банка
+          examples:
+          - '#ef3124'
+        reward_label:
+          type: string
+          title: Reward Label
+          description: Тип вознаграждения
+          examples:
+          - Рубли
+        is_cash_rub:
+          type: boolean
+          title: Is Cash Rub
+          description: Признак выплаты кэшбэка рублями
+          examples:
+          - true
+        cashback_rub:
+          type: string
+          title: Cashback Rub
+          description: Итоговый кэшбэк в целых рублях (округление вниз FLOOR_RUB)
+          examples:
+          - '175'
+        applied_rate_percent:
+          type: string
+          title: Applied Rate Percent
+          description: Применённая ставка (%)
+          examples:
+          - '7.00'
+        is_fallback_rate:
+          type: boolean
+          title: Is Fallback Rate
+          description: True, если применена базовая ставка «Все покупки»
+          examples:
+          - false
+        is_limit_capped:
+          type: boolean
+          title: Is Limit Capped
+          description: True, если сумма кэшбэка урезана остатком месячного лимита
+          examples:
+          - false
+        is_user_card:
+          type: boolean
+          title: Is User Card
+          description: True, если карта добавлена в кошелёк пользователя
+          examples:
+          - true
+        remaining_limit_rub:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remaining Limit Rub
+          description: Оставшийся месячный лимит кэшбэка (₽) или null при отсутствии
+            лимита
+          examples:
+          - '2825.00'
+        monthly_limit_rub:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Monthly Limit Rub
+          description: Месячный лимит кэшбэка (₽) или null при отсутствии лимита
+          examples:
+          - '3000.00'
+        valid_until:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Valid Until
+          description: Дата окончания действия применённого правила или null
+          examples:
+          - null
+        explanation:
+          type: string
+          title: Explanation
+          description: Человекочитаемое пояснение расчёта
+          examples:
+          - Начислится 175 ₽ в категории «Супермаркеты»
+        reason_code:
+          type: string
+          title: Reason Code
+          description: 'Машиночитаемый код результата: OK, FALLBACK_ALL_PURCHASES,
+            LIMIT_CAPPED, LIMIT_EXHAUSTED, MIN_PURCHASE_NOT_MET, CATEGORY_NOT_SELECTED,
+            CATEGORY_NOT_SUPPORTED'
+          examples:
+          - OK
+        apply_url:
+          type: string
+          title: Apply Url
+          description: Ссылка на оформление карты
+          examples:
+          - https://alfabank.ru/everyday/debit-cards/apelsin/
+      type: object
+      required:
+      - rank
+      - card_id
+      - card_slug
+      - card_name
+      - bank_name
+      - bank_slug
+      - bank_accent
+      - reward_label
+      - is_cash_rub
+      - cashback_rub
+      - applied_rate_percent
+      - is_fallback_rate
+      - is_limit_capped
+      - is_user_card
+      - remaining_limit_rub
+      - monthly_limit_rub
+      - valid_until
+      - explanation
+      - reason_code
+      - apply_url
+      title: RecommendationItem
+    RecommendationOut:
+      properties:
+        query:
+          $ref: '#/components/schemas/RecommendationQueryOut'
+          description: Параметры выполненного расчёта
+        top_3:
+          items:
+            $ref: '#/components/schemas/RecommendationItem'
+          type: array
+          title: Top 3
+          description: Топ-3 наиболее выгодных карт
+        all_results:
+          items:
+            $ref: '#/components/schemas/RecommendationItem'
+          type: array
+          title: All Results
+          description: Полный отсортированный список карт
+        better_catalog_offer:
+          anyOf:
+          - $ref: '#/components/schemas/BetterCatalogOfferOut'
+          - type: 'null'
+          description: Предложение лучшей карты из каталога (заполняется в режиме
+            scope='my_cards', если есть более выгодная карта вне кошелька)
+        applied_rounding:
+          type: string
+          title: Applied Rounding
+          description: Использованный режим округления
+          default: FLOOR_RUB
+          examples:
+          - FLOOR_RUB
+        calculated_at:
+          type: string
+          format: date-time
+          title: Calculated At
+          description: Временная метка расчёта (UTC)
+      type: object
+      required:
+      - query
+      - top_3
+      - all_results
+      - calculated_at
+      title: RecommendationOut
+    RecommendationQueryOut:
+      properties:
+        category:
+          type: string
+          title: Category
+          description: Запрошенный код категории
+          examples:
+          - SUPERMARKETS
+        amount_rub:
+          type: string
+          title: Amount Rub
+          description: Сумма покупки (2 знака после запятой)
+          examples:
+          - '2500.00'
+        scope:
+          type: string
+          enum:
+          - all
+          - my_cards
+          title: Scope
+          description: Режим расчёта
+          examples:
+          - all
+      type: object
+      required:
+      - category
+      - amount_rub
+      - scope
+      title: RecommendationQueryOut
+    RecommendationRequest:
+      properties:
+        category_code:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Category Code
+          description: Код категории покупки (из GET /api/v1/categories)
+          examples:
+          - SUPERMARKETS
+        amount_rub:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+          title: Amount Rub
+          description: Сумма покупки в рублях (> 0, до 2 знаков после запятой)
+          examples:
+          - '2500.00'
+        scope:
+          type: string
+          enum:
+          - all
+          - my_cards
+          title: Scope
+          description: 'Область поиска: ''all'' — весь каталог, ''my_cards'' — только
+            карты пользователя (требует сессию)'
+          default: all
+          examples:
+          - all
+      type: object
+      required:
+      - category_code
+      - amount_rub
+      title: RecommendationRequest
+      examples:
+      - amount_rub: '2500.00'
+        category_code: SUPERMARKETS
+        scope: all
+      - amount_rub: '3200'
+        category_code: FUEL
+        scope: my_cards
+    RegisterRequest:
+      properties:
+        email:
+          type: string
+          maxLength: 320
+          format: email
+          title: Email
+          description: Email пользователя
+          examples:
+          - user@example.com
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+          description: Пароль (минимум 8 символов, не из списка слабых, не совпадает
+            с email и не только цифры)
+          examples:
+          - StrongPass123!
+      type: object
+      required:
+      - email
+      - password
+      title: RegisterRequest
+    TopCategoryOut:
+      properties:
+        category_code:
+          type: string
+          title: Category Code
+          description: Код категории
+          examples:
+          - SUPERMARKETS
+        category_name:
+          type: string
+          title: Category Name
+          description: Название категории
+          examples:
+          - Супермаркеты
+        rate_percent:
+          type: string
+          title: Rate Percent
+          description: Максимальная ставка в категории (%)
+          examples:
+          - '7.00'
+      type: object
+      required:
+      - category_code
+      - category_name
+      - rate_percent
+      title: TopCategoryOut
+    UserCardOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Идентификатор записи карты в кошельке пользователя
+          examples:
+          - '15'
+        card_id:
+          type: string
+          title: Card Id
+          description: Идентификатор карты в каталоге
+          examples:
+          - '2'
+        card:
+          $ref: '#/components/schemas/CardDetailOut'
+          description: Подробная информация о карте и актуальных правилах
+        custom_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Custom Label
+          description: Пользовательская метка карты
+          examples:
+          - Основная
+        selected_category_codes:
+          items:
+            type: string
+          type: array
+          title: Selected Category Codes
+          description: Выбранные на текущий месяц категории
+          examples:
+          - - SUPERMARKETS
+            - CAFE
+        used_cashback_rub:
+          type: string
+          title: Used Cashback Rub
+          description: Использованный за текущий месяц кэшбэк по карте (₽)
+          examples:
+          - '350.00'
+        period_ym:
+          type: string
+          title: Period Ym
+          description: Расчётный месяц в формате YYYY-MM
+          examples:
+          - 2026-11
+      type: object
+      required:
+      - id
+      - card_id
+      - card
+      - custom_label
+      - selected_category_codes
+      - used_cashback_rub
+      - period_ym
+      title: UserCardOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    VoiceParseOut:
+      properties:
+        transcript:
+          type: string
+          title: Transcript
+          description: Распознанный или переданный текст команды
+          examples:
+          - Привет, я в Магните, у меня чек на 500 рублей.
+        amount_rub:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Amount Rub
+          description: Извлечённая сумма покупки в рублях
+          examples:
+          - '500'
+        category_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category Code
+          description: Определённый код категории кэшбэка
+          examples:
+          - SUPERMARKETS
+        category_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category Name
+          description: Человекочитаемое название категории
+          examples:
+          - Супермаркеты
+        merchant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Merchant Id
+          description: Идентификатор распознанного магазина/бренда (совпадает со списком
+            фронтенда)
+          examples:
+          - magnit
+        merchant_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Merchant Name
+          description: Название распознанного магазина/бренда
+          examples:
+          - Магнит
+        parser_source:
+          type: string
+          enum:
+          - rules
+          - qwen
+          - hybrid
+          title: Parser Source
+          description: Способ извлечения параметров
+          examples:
+          - rules
+        confidence:
+          type: string
+          enum:
+          - high
+          - medium
+          - low
+          title: Confidence
+          description: Уверенность разбора команды
+          examples:
+          - high
+        matched_hint:
+          type: string
+          title: Matched Hint
+          description: Краткая сводка распознанных параметров для показа пользователю
+          examples:
+          - Магнит · Супермаркеты · 500 ₽
+      type: object
+      required:
+      - transcript
+      - parser_source
+      - confidence
+      - matched_hint
+      title: VoiceParseOut
+    VoiceStatusOut:
+      properties:
+        stt_available:
+          type: boolean
+          title: Stt Available
+          description: Доступна ли локальная STT-модель
+        stt_model:
+          type: string
+          title: Stt Model
+          description: Имя/путь локальной STT-модели
+          examples:
+          - gigaam-v3-e2e-rnnt
+        llm_enabled:
+          type: boolean
+          title: Llm Enabled
+          description: Включена ли дополнительная обработка локальной LLM (Qwen/Ollama)
+        llm_model:
+          type: string
+          title: Llm Model
+          description: Имя локальной LLM-модели
+          examples:
+          - qwen2.5:1.5b
+      type: object
+      required:
+      - stt_available
+      - stt_model
+      - llm_enabled
+      - llm_model
+      title: VoiceStatusOut
+    VoiceTextParseRequest:
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Text
+          description: Текстовая или распознанная голосом фраза пользователя
+          examples:
+          - Привет я в Магните у меня чек на 500 рублей
+      type: object
+      required:
+      - text
+      title: VoiceTextParseRequest
+  securitySchemes:
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: session_token
+      description: HttpOnly cookie сессии. Устанавливается автоматически после успешного
+        вызова POST /api/v1/auth/login или POST /api/v1/auth/register.
+tags:
+- name: auth
+  description: Регистрация, вход, выход и управление аккаунтом (Argon2 + HttpOnly
+    cookie-сессии).
+- name: catalog
+  description: Справочник категорий покупок и каталог банковских карт с условиями
+    кэшбэка.
+- name: recommendations
+  description: Калькулятор и ранжирование карт по максимальному кэшбэку для покупки.
+- name: wallet
+  description: Кошелёк пользователя («Мои карты»), настройка выбранных категорий и
+    месячных лимитов.
+- name: stats
+  description: Учёт совершённых покупок и статистика начисленного кэшбэка за текущий
+    месяц.
+- name: voice
+  description: Локальное распознавание речи (STT) и извлечение суммы, магазина и категории.
+- name: system
+  description: Служебные эндпоинты проверки готовности сервиса.
